@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 968fcc1972660504da7118651ab923e2, type: 3}
+  m_Name: Combat Camera
+  m_EditorClassIdentifier: Assembly-CSharp::Soul.CombatCameraSettings
+  followDamping: 0.1
+  lockDamping: 0.2
+  boomRecovery: 0.2
+  maxLag: 0.3
+  pivotHeight: 2
+  normalFov: 56
+  dashKick: 2.4
+  launchKick: 1.5
+  kickHold: 0.12
+  kickAttack: 0.045
+  kickRelease: 0.16
+  impactLift: 0.009
+  parryLift: 0.016
+  finisherLift: 0.026
+  impulseDuration: 0.1
+  executionFov: 56
+  sideAngle: 30
+  cameraHeight: 1.45
+  dollyTravel: 0.55
+  minimumDistance: 7.1
+  frameMargin: 1.15
+  shotEnter: 0.5
+  shotHold: 0.65
+  shotExit: 0.55

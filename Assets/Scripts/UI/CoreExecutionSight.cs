@@ -1,0 +1,17 @@
+using UnityEngine;
+namespace Soul
+{
+    public sealed class CoreExecutionSight : MonoBehaviour
+    {
+        public ThresholdWarden boss;
+        public LineRenderer reticle;
+        void LateUpdate()
+        {
+            reticle.enabled = boss.State == WardenState.Exposed && !boss.Execution.Active;
+            if (!reticle.enabled) return;
+            var camera = boss.ward.player.motor.view.transform;
+            transform.SetPositionAndRotation(boss.core.transform.position+(camera.position-boss.core.transform.position).normalized*.6f,camera.rotation);
+            transform.localScale = Vector3.one*(1.06f+.13f*Mathf.Sin(Time.unscaledTime*9f));
+        }
+    }
+}
