@@ -21,7 +21,7 @@ MonoBehaviour:
   reflectionDamage: 22
   heavySlashMultiplier: 1.8
   exposedTime: 4.5
-  executionReach: 5.5
+  executionReach: 2.2
   executionFraction: 0.15
   openingDelay: 1.4
   recovery: 1.2
@@ -89,6 +89,7 @@ MonoBehaviour:
   impactFlameLifetime: 1.1
   scorchWaveSeconds: 0.45
   ringSpinSpeed: 265
+  flaskPunishChance: 0.8
   punishChance: 0.36
   punishCooldown: 6
   punishTell: 0.44

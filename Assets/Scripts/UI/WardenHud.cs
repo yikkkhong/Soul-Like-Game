@@ -19,7 +19,7 @@ namespace Soul
 
         void RecordHit(float damage)
         {
-            float now = Time.unscaledTime;
+            float now = TimeManager.GameTime;
             total = (now-lastHit >= 1.5f ? 0f : total) + damage;
             lastHit = now;
             damageNumber.text = Mathf.RoundToInt(total).ToString();
@@ -36,6 +36,7 @@ namespace Soul
 
         void LateUpdate()
         {
+            if (TimeManager.GameplaySuspended) return;
             float hp = Mathf.Clamp01(boss.Health/boss.MaxHealth);
             bool transforming = boss.State == WardenState.Transforming;
             if (!unbound && (transforming || boss.PhaseTwo))
@@ -44,7 +45,7 @@ namespace Soul
                 encounterTitle.text = "THRESHOLD WARDEN — UNBOUND";
                 health.color = new Color(.86f,.075f,.12f);
             }
-            float age = Time.unscaledTime-lastHit;
+            float age = TimeManager.GameTime-lastHit;
             if (hp == 0f || transforming || hp >= trailing) trailing = hp;
             else if (age >= .35f) trailing = Mathf.MoveTowards(trailing,hp,Time.unscaledDeltaTime*.65f);
             SetWidth(health.rectTransform,hp);

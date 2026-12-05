@@ -20,6 +20,7 @@ namespace Soul
         [Min(1f)] public float stamina = 100f;
         [Min(0f)] public float dodgeCost = 26f;
         [Min(0f)] public float regenDelay = 0.65f;
-        [Min(0f)] public float regenPerSecond = 28f;
+        [Min(0f)] public float regenPerSecond = 32.2f;
+        [Min(0f)] public float liftCost = 12f;
     }
 }

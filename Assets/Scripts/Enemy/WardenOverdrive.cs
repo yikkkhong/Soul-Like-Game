@@ -18,7 +18,7 @@ namespace Soul
 
         public void Begin()
         {
-            started=Time.unscaledTime;
+            started=TimeManager.GameTime;
             boss.cadence.Cancel();
             boss.rupture.Cancel();
             Player.edge.enabled=false;
@@ -33,7 +33,7 @@ namespace Soul
         public bool Charge()
         {
             Player.edge.enabled=false;
-            float t=Mathf.Clamp01((Time.unscaledTime-started)/T.transformationTime);
+            float t=Mathf.Clamp01((TimeManager.GameTime-started)/T.transformationTime);
             boss.mechanism.TransformArmor(t,Time.unscaledDeltaTime);
             return t>=1f;
         }
@@ -48,18 +48,19 @@ namespace Soul
             direction=Vector3.ProjectOnPlane(body.transform.position-center,Vector3.up);
             radius=Mathf.Max(boss.tuning.slamRadius,direction.magnitude+T.shoveDistance+1f);
             direction=direction.sqrMagnitude>.001f ? direction.normalized : -body.transform.forward;
-            waveStart=Time.unscaledTime;
+            waveStart=TimeManager.GameTime;
             pushed=0;
             pulse.enabled=expanding=true;
             music.SwitchToPhaseTwo();
             AdvancePulse();
         }
 
-        void Update() { if(expanding) AdvancePulse(); }
+        void Update() {
+            if (TimeManager.GameplaySuspended) return; if(expanding) AdvancePulse(); }
 
         void AdvancePulse()
         {
-            float t=Mathf.Clamp01((Time.unscaledTime-waveStart+Time.unscaledDeltaTime)/T.shockDuration);
+            float t=Mathf.Clamp01((TimeManager.GameTime-waveStart+Time.unscaledDeltaTime)/T.shockDuration);
             float extent=1f-(1f-t)*(1f-t);
             float distance=T.shoveDistance*extent;
             body.Move(direction*(distance-pushed));

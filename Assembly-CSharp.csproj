@@ -62,11 +62,13 @@
     <Analyzer Include="D:\Location_C\Documents\game develop\Unity\unity 20\soul\Library\PackageCache\com.unity.pipeline@c0af79690db1\Runtime\Analyzers\IlInterpreterAnalyzer.dll" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Assets\Scripts\Core\FortressProgress.cs" />
     <Compile Include="Assets\Scripts\Core\SynthSettings.cs" />
     <Compile Include="Assets\Scripts\Enemy\OrbCadence.cs" />
     <Compile Include="Assets\Scripts\Enemy\UnboundArmor.cs" />
     <Compile Include="Assets\Scripts\Core\TimeSettings.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenSettings.cs" />
+    <Compile Include="Assets\Scripts\Player\ResonanceFlask.cs" />
     <Compile Include="Assets\Scripts\Player\CombatFraming.cs" />
     <Compile Include="Assets\Scripts\Combat\ResonanceCube.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenHitReaction.cs" />
@@ -83,6 +85,7 @@
     <Compile Include="Assets\Scripts\Enemy\CrimsonSphere.cs" />
     <Compile Include="Assets\Scripts\Player\CoreTuning.cs" />
     <Compile Include="Assets\Scripts\UI\CoreHud.cs" />
+    <Compile Include="Assets\Scripts\UI\MenuButtonHover.cs" />
     <Compile Include="Assets\Scripts\Core\BossAudioController.cs" />
     <Compile Include="Assets\Scripts\Player\CoreTelekinesis.cs" />
     <Compile Include="Assets\Scripts\Player\CoreMotor.cs" />
@@ -95,12 +98,18 @@
     <Compile Include="Assets\Scripts\Combat\CoreVitals.cs" />
     <Compile Include="Assets\Scripts\Combat\ResonanceImpact.cs" />
     <Compile Include="Assets\Scripts\Enemy\PracticeRotor.cs" />
+    <Compile Include="Assets\Scripts\Core\FortressApproach.cs" />
+    <Compile Include="Assets\Scripts\Enemy\GearConstruct.cs" />
     <Compile Include="Assets\Scripts\Combat\ResonanceSettings.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardBolt.cs" />
     <Compile Include="Assets\Scripts\UI\WardenHud.cs" />
+    <Compile Include="Assets\Scripts\Core\WatcherCore.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenSpecialAttacks.cs" />
     <Compile Include="Assets\Scripts\Player\CombatCameraSettings.cs" />
     <Compile Include="Assets\Scripts\UI\CoreExecutionSight.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Assets\Threshold Art\ResonanceVeil.shader" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="UnityEngine">

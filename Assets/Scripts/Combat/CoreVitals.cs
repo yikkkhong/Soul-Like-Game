@@ -6,7 +6,7 @@ namespace Soul
         public CoreTuning tuning;
         public float Health { get; private set; }
         public float Stamina { get; private set; }
-        public bool Invulnerable => Time.unscaledTime < protectedUntil;
+        public bool Invulnerable => TimeManager.GameTime < protectedUntil;
         float protectedUntil, regenAt;
 
         void Awake() { Health = tuning.health; Stamina = tuning.stamina; }
@@ -15,8 +15,15 @@ namespace Soul
         {
             if (Health <= 0 || Stamina < tuning.dodgeCost) return false;
             Stamina -= tuning.dodgeCost;
-            protectedUntil = Time.unscaledTime + Mathf.Min(tuning.invulnerability, tuning.dashDuration);
-            regenAt = Time.unscaledTime + tuning.dashDuration + tuning.regenDelay;
+            protectedUntil = TimeManager.GameTime + Mathf.Min(tuning.invulnerability, tuning.dashDuration);
+            regenAt = TimeManager.GameTime + tuning.dashDuration + tuning.regenDelay;
+            return true;
+        }
+
+        public bool Heal(float amount)
+        {
+            if (Health <= 0f || Health >= tuning.health || amount <= 0f) return false;
+            Health = Mathf.Min(tuning.health, Health + amount);
             return true;
         }
 
@@ -26,7 +33,7 @@ namespace Soul
         {
             if (Health <= 0f || Stamina < cost) return false;
             Stamina -= cost;
-            regenAt = Time.unscaledTime + tuning.regenDelay;
+            regenAt = TimeManager.GameTime + tuning.regenDelay;
             return true;
         }
 
@@ -41,7 +48,8 @@ namespace Soul
 
         void Update()
         {
-            if (Time.unscaledTime >= regenAt)
+            if (TimeManager.GameplaySuspended) return;
+            if (TimeManager.GameTime >= regenAt)
                 Stamina = Mathf.Min(tuning.stamina, Stamina + tuning.regenPerSecond * Time.unscaledDeltaTime);
         }
     }

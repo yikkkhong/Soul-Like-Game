@@ -19,7 +19,7 @@ namespace Soul
         public void Hit(Vector3 point,Vector3 incoming)
         {
             var t=boss.ward.player.impact.settings;
-            until=Time.unscaledTime+t.bossFlashTime;
+            until=TimeManager.GameTime+t.bossFlashTime;
             kick=ringCarrier.parent.InverseTransformDirection(incoming.normalized)*t.armorKick;
             var particles=boss.ward.player.impact.shards;
             for(int i=0;i<t.meleeSparks;i++)
@@ -32,7 +32,8 @@ namespace Soul
         }
         void LateUpdate()
         {
-            float left=until-Time.unscaledTime;
+            if (TimeManager.GameplaySuspended) return;
+            float left=until-TimeManager.GameTime;
             if(left<=0) { ringCarrier.localPosition=Vector3.zero; return; }
             float t=1f-left/boss.ward.player.impact.settings.bossFlashTime;
             ringCarrier.localPosition=kick*(Mathf.Cos(t*Mathf.PI*2f)*(1f-t));

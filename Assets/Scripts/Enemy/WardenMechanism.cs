@@ -36,6 +36,8 @@ namespace Soul
             for(int i=0;i<mountRest.Length;i++) mountRest[i]=Outer.GetChild(i).localRotation;
         }
 
+        public void ExecutionPush(Vector3 position) => transform.position = ClampArena(position);
+
         Vector3 ClampArena(Vector3 pos)
         {
             pos.x=Mathf.Clamp(pos.x,-T.arenaHalfSize.x,T.arenaHalfSize.x);

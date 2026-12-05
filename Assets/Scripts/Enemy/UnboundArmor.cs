@@ -151,6 +151,7 @@ namespace Soul
 
         void LateUpdate()
         {
+            if (TimeManager.GameplaySuspended) return;
             bool saw = boss.enabled && (boss.State == WardenState.SawCue || boss.State == WardenState.SawChase || boss.State == WardenState.SawDrift);
             if (!saw && extension > 0f) SetSawExtension(0f);
             if (boss.State == WardenState.Defeated)

@@ -25,4 +25,5 @@ MonoBehaviour:
   stamina: 100
   dodgeCost: 26
   regenDelay: 0.65
-  regenPerSecond: 28
+  regenPerSecond: 32.2
+  liftCost: 12

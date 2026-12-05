@@ -26,24 +26,24 @@ namespace Soul
             lens.fieldOfView = tuning.normalFov;
         }
 
-        public void Dash() => dashUntil = Time.unscaledTime + tuning.kickHold;
-        public void Launch() => launchUntil = Time.unscaledTime + tuning.kickHold;
+        public void Dash() => dashUntil = TimeManager.GameTime + tuning.kickHold;
+        public void Launch() => launchUntil = TimeManager.GameTime + tuning.kickHold;
 
         public void Impulse(float height)
         {
             lift = Mathf.Max(height, LiftNow());
-            impulseAt = Time.unscaledTime;
+            impulseAt = TimeManager.GameTime;
         }
 
         float LiftNow()
         {
-            float t = Mathf.Clamp01((Time.unscaledTime-impulseAt)/tuning.impulseDuration);
+            float t = Mathf.Clamp01((TimeManager.GameTime-impulseAt)/tuning.impulseDuration);
             return lift * Mathf.Sin(Mathf.PI*t)*(1f-t)*(1f-t);
         }
 
-        public void Strike(Transform target, Collider hull)
+        public void Strike(Collider hull, float duration)
         {
-            Compose(hull, false, 0f, 1f, tuning.shotEnter+tuning.shotHold);
+            Compose(hull, false, 0f, 1f, duration);
         }
 
         public void FrameTransformation(Collider hull,float lift,float expansion,float duration)
@@ -54,7 +54,7 @@ namespace Soul
         public void ReleaseTransformation()
         {
             TransformShot = false;
-            shotDuration = Time.unscaledTime-shotAt;
+            shotDuration = TimeManager.GameTime-shotAt;
         }
 
         void Compose(Collider hull,bool transformation,float lift,float expansion,float duration)
@@ -99,7 +99,7 @@ namespace Soul
                 float projected = Mathf.Max(Mathf.Abs(corner.y),Mathf.Abs(corner.x)/lens.aspect);
                 firstDistance = Mathf.Max(firstDistance,tuning.frameMargin*projected/tangent-corner.z);
             }
-            shotAt = Time.unscaledTime;
+            shotAt = TimeManager.GameTime;
             shot = true;
         }
 
@@ -107,8 +107,9 @@ namespace Soul
 
         void LateUpdate()
         {
+            if (TimeManager.GameplaySuspended) return;
             if (!follow.enabled && !shot) return;
-            float now = Time.unscaledTime, dt = Time.unscaledDeltaTime;
+            float now = TimeManager.GameTime, dt = Time.unscaledDeltaTime;
             float desired = Mathf.Max(now<dashUntil?tuning.dashKick:0f,now<launchUntil?tuning.launchKick:0f);
             kick = Mathf.SmoothDamp(kick,desired,ref kickVelocity,desired>kick?tuning.kickAttack:tuning.kickRelease,Mathf.Infinity,dt);
             float fov = tuning.normalFov + kick;
@@ -120,7 +121,8 @@ namespace Soul
         void FrameStrike(float age, ref float fov)
         {
             float duration = Mathf.Max(.01f,shotDuration);
-            float enter = Mathf.SmoothStep(0,1,age/tuning.shotEnter);
+            float enterTime = TransformShot ? tuning.shotEnter : Mathf.Min(.21f, tuning.shotEnter);
+            float enter = Mathf.SmoothStep(0,1,age/enterTime);
             float exit = follow.enabled ? Mathf.SmoothStep(0,1,(age-duration)/tuning.shotExit) : 0f;
             float dolly = Mathf.SmoothStep(0,1,age/duration)*tuning.dollyTravel;
             float distance = firstDistance+dolly;

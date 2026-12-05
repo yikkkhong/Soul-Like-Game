@@ -84,6 +84,7 @@ namespace Soul
 
         void LateUpdate()
         {
+            if (TimeManager.GameplaySuspended) return;
             if (!rolling) return;
             if (!motor.Dodging || !motor.enabled || motor.ScriptedMotion) { EndRoll(); return; }
             float t=motor.DodgeProgress, lift=Mathf.Sin(Mathf.PI*t);

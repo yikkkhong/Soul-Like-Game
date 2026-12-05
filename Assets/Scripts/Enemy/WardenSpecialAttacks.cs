@@ -22,25 +22,32 @@ namespace Soul
             if(deployed) foreach(var blade in rails) if(blade.part==part) return true;
             return false;
         }
+        ResonanceFlask flask;
         void OnEnable()
         {
+            flask = ward.player.GetComponent<ResonanceFlask>();
+            if (flask) flask.Drank += ReadFlask;
             ward.player.shield.PullStarted += ReadOpening;
             ward.player.motor.DodgeFinished += ReadOpening;
         }
 
         void OnDisable()
         {
+            if (flask) flask.Drank -= ReadFlask;
             ward.player.shield.PullStarted -= ReadOpening;
             ward.player.motor.DodgeFinished -= ReadOpening;
             DockBlades();
             if (State == WardenState.CrimsonFlight) cadence.orbs[0].End();
         }
 
-        void ReadOpening()
+        void ReadOpening() => TryPunish(tuning.punishChance);
+        void ReadFlask() => TryPunish(tuning.flaskPunishChance);
+
+        void TryPunish(float chance)
         {
             if (State != WardenState.Recovery || Exhausted || Execution.Active || ward.player.vitals.Health <= 0 ||
                 lastAttack == WardenState.CrimsonCue || Time.time < nextPunish ||
-                mechanism.Range < tuning.closeRange || Random.value >= tuning.punishChance) return;
+                mechanism.Range < tuning.closeRange || Random.value >= chance) return;
 
             State = lastAttack = WardenState.CrimsonCue;
             nextPunish = Time.time + tuning.punishCooldown;

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Soul
 {
-    public enum WardenState { Recovery, OrbCue, SlamCue, Exposed, Defeated, LungeCue, Lunging, Dropping, Volley, Transforming, SawCue, SawChase, SawBrake, SawDrift, RailCue, RailVolley, RailRecall, CrimsonCue, CrimsonFlight }
+    public enum WardenState { Recovery, OrbCue, SlamCue, Exposed, Defeated, LungeCue, Lunging, Dropping, Volley, Transforming, SawCue, SawChase, SawBrake, SawDrift, RailCue, RailVolley, RailRecall, CrimsonCue, CrimsonFlight, Collapsing, Reassembling }
 
     public sealed partial class ThresholdWarden : MonoBehaviour
     {
@@ -59,6 +59,58 @@ namespace Soul
             return overloadActive;
         }
 
+        float transitionAge, eligibleAt, sampleAt, regenRate;
+        struct Pose
+        {
+            public Vector3 pos, scale;
+            public Quaternion rot;
+            public Pose(Transform t) { pos=t.localPosition; scale=t.localScale; rot=t.localRotation; }
+        }
+        Transform[] assembly;
+        Pose[] fallen, risen;
+
+        void BeginStandUp()
+        {
+            if (assembly == null)
+            {
+                assembly = new Transform[3+outerRing.childCount];
+                assembly[0]=mechanism.housing;
+                assembly[1]=ward.rotor.transform;
+                assembly[2]=outerRing;
+                for (int i=3;i<assembly.Length;i++) assembly[i]=outerRing.GetChild(i-3);
+                fallen=new Pose[assembly.Length];
+                risen=new Pose[assembly.Length];
+            }
+            for (int i=0;i<assembly.Length;i++) fallen[i]=new Pose(assembly[i]);
+            mechanism.RestoreCollapse();
+            for (int i=0;i<assembly.Length;i++) risen[i]=new Pose(assembly[i]);
+            BlendStandUp(0f);
+            State=WardenState.Reassembling;
+            transitionAge=0f;
+        }
+
+        void BlendStandUp(float t)
+        {
+            for (int i=0;i<assembly.Length;i++)
+            {
+                assembly[i].SetLocalPositionAndRotation(Vector3.Lerp(fallen[i].pos,risen[i].pos,t),
+                    Quaternion.Slerp(fallen[i].rot,risen[i].rot,t));
+                assembly[i].localScale=Vector3.Lerp(fallen[i].scale,risen[i].scale,t);
+            }
+        }
+
+        void RegenPosture(float dt)
+        {
+            float max=PhaseTwo ? tuning.phaseTwoPosture : tuning.posture;
+            if (Posture>=max || Time.time<eligibleAt) return;
+            if (Time.time>=sampleAt)
+            {
+                regenRate=Mathf.Max(0f,Random.Range(tuning.postureRegenPerSecond.x,tuning.postureRegenPerSecond.y));
+                sampleAt=Time.time+1f;
+            }
+            Posture=Mathf.Min(max,Posture+regenRate*dt);
+        }
+
         void Awake()
         {
             Health = tuning.health;
@@ -70,10 +122,11 @@ namespace Soul
 
         void Update()
         {
+            if (TimeManager.GameplaySuspended) return;
             if (State == WardenState.Defeated || ward.player.vitals.Health <= 0f) return;
             if (State == WardenState.Transforming)
             {
-                float fillProgress = (Time.unscaledTime-refillStart)/tuning.transformationTime;
+                float fillProgress = (TimeManager.GameTime-refillStart)/tuning.transformationTime;
                 Health = tuning.unboundHealth*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.35f,.96f,fillProgress));
                 if (overdrive.Charge())
                 {
@@ -86,6 +139,21 @@ namespace Soul
                 return;
             }
             float dt = Time.deltaTime;
+            if (State == WardenState.Collapsing)
+            {
+                transitionAge += Time.unscaledDeltaTime;
+                mechanism.UpdateCollapse(Time.unscaledDeltaTime);
+                if (transitionAge >= .4f) State = WardenState.Exposed;
+                return;
+            }
+            if (State == WardenState.Reassembling)
+            {
+                transitionAge += Time.unscaledDeltaTime;
+                BlendStandUp(Mathf.SmoothStep(0,1,transitionAge/.7f));
+                if (transitionAge >= .7f) Rearm();
+                return;
+            }
+            if (State != WardenState.Exposed) RegenPosture(dt);
             if (UpdateSpecialAttack(dt)) return;
             if (State == WardenState.SawCue || State == WardenState.SawChase || State == WardenState.SawBrake || State == WardenState.SawDrift)
             {
@@ -94,8 +162,9 @@ namespace Soul
             }
             if (State == WardenState.Exposed)
             {
+                if (Execution.Active) return;
                 mechanism.UpdateCollapse(dt);
-                if (!Execution.Active && (timer -= dt) <= 0f) Rearm();
+                if ((timer -= dt) <= 0f) Rearm();
                 return;
             }
 
@@ -222,10 +291,13 @@ namespace Soul
 
         public void ReceiveStrike(float postureDamage, WardStrike strike,Vector3? point=null, Vector3? incoming=null)
         {
-            if (State == WardenState.Defeated || State == WardenState.Transforming) return;
+            if (State == WardenState.Collapsing || State == WardenState.Reassembling || Execution.Active || State == WardenState.Defeated || State == WardenState.Transforming) return;
             float damage = strike == WardStrike.Reflection ? tuning.reflectionDamage :
                 strike == WardStrike.Debris ? tuning.debrisDamage : tuning.slashDamage;
+            if (strike == WardStrike.Slash || strike == WardStrike.HeavySlash)
+                damage *= ward.player.impact.settings.meleeDamageMultiplier;
             if (strike == WardStrike.HeavySlash) damage *= ward.player.impact.settings.slamDamageScale;
+            if (damage>0 || postureDamage>0) eligibleAt = sampleAt = Time.time+tuning.postureRegenDelay;
             if (damage>0)
             {
                 var origin=ward.player.transform.position+Vector3.up;
@@ -242,7 +314,8 @@ namespace Soul
             mechanism.ResetSignal();
             FinishSaw();
             DockBlades();
-            State = WardenState.Exposed;
+            State = WardenState.Collapsing;
+            transitionAge = 0f;
             timer = tuning.exposedTime;
             core.sharedMaterial = exposedGold;
             core.transform.localScale = chargeSize * 1.12f;
@@ -264,29 +337,40 @@ namespace Soul
         public void CompleteExecution()
         {
             if (State != WardenState.Exposed) return;
-            ward.player.impact.Reward(CombatReward.Finisher,core.transform.position);
+            ward.player.impact.Reward(CombatReward.Finisher,core.transform.position,false);
             float executionDamage=MaxHealth*tuning.executionFraction;
             if(executionDamage>0) hitReaction.Hit(core.transform.position,ward.player.transform.forward);
-            if (ApplyDamage(executionDamage)) return;
-            if (Health <= 0f) Defeat(); else Rearm();
+            SetHealthAfterDamage(executionDamage);
+        }
+
+        public void EndExecutionRecovery()
+        {
+            if (State != WardenState.Exposed) return;
+            if (ApplyDamage(0f)) return;
+            if (Health <= 0f) Defeat(); else BeginStandUp();
         }
 
         // Overflow from the first life never spills into the second.
-        bool ApplyDamage(float amount)
+        void SetHealthAfterDamage(float amount)
         {
             float next = Mathf.Max(0f,Health-amount);
             if (next < Health) Damaged?.Invoke(Health-next);
-            if (!PhaseTwo && next <= 0f)
+            Health = next;
+        }
+
+        bool ApplyDamage(float amount)
+        {
+            SetHealthAfterDamage(amount);
+            if (!PhaseTwo && Health <= 0f)
             {
                 Health = 0;
                 mechanism.RestoreCollapse();
-                refillStart=Time.unscaledTime;
+                refillStart=TimeManager.GameTime;
                 State = WardenState.Transforming;
                 DockBlades();
                 overdrive.Begin();
                 return true;
             }
-            Health = next;
             return false;
         }
 

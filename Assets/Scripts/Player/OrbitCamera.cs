@@ -15,6 +15,16 @@ namespace Soul
         bool ready;
         void OnEnable() => ready = false;
 
+        public void ArrivalPose(float heading, out Vector3 position, out Quaternion rotation)
+        {
+            yaw = heading;
+            pitch = 12f;
+            yawVelocity = pitchVelocity = reachVelocity = 0f;
+            ready = false;
+            rotation = Quaternion.Euler(pitch, yaw, 0f);
+            position = player.position + Vector3.up * framing.tuning.pivotHeight + rotation * Vector3.back * distance;
+        }
+
         public void ReleaseTarget()
         {
             Locked = false;
@@ -31,6 +41,7 @@ namespace Soul
 
         void LateUpdate()
         {
+            if (TimeManager.GameplaySuspended) return;
             var mouse = Mouse.current;
             var keys = Keyboard.current;
             if (keys != null && keys.escapeKey.wasPressedThisFrame) Capture(false);

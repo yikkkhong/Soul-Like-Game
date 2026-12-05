@@ -38,6 +38,7 @@ namespace Soul
 
         void Update()
         {
+            if (TimeManager.GameplaySuspended) return;
             if (fired >= count) return;
             untilBeat -= Time.deltaTime;
             if (untilBeat <= 0f) Shoot();

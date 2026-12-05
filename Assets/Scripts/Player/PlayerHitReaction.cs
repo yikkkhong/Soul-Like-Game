@@ -18,7 +18,7 @@ namespace Soul
         {
             away = Vector3.ProjectOnPlane(transform.position-source,Vector3.up).normalized;
             if (away.sqrMagnitude < .01f) away = -transform.forward;
-            time = Time.unscaledTime;
+            time = TimeManager.GameTime;
             pushed = 0;
             if (blade.impact.synth) blade.impact.synth.Play(CombatSound.ShieldCrack);
             var framing = blade.motor.view.framing;
@@ -29,8 +29,9 @@ namespace Soul
 
         void LateUpdate()
         {
+            if (TimeManager.GameplaySuspended) return;
             if (!screenEdges.enabled) return;
-            float age = Time.unscaledTime-time;
+            float age = TimeManager.GameTime-time;
             float t = Mathf.Clamp01(age/T.knockbackTime);
             float distance = T.knockbackDistance*(1f-(1f-t)*(1f-t));
             body.Move(away*(distance-pushed));

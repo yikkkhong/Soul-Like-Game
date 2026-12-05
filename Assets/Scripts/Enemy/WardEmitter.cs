@@ -40,6 +40,7 @@ namespace Soul
 
         void Update()
         {
+            if (TimeManager.GameplaySuspended) return;
             if (Time.time < brokenUntil)
             {
                 charge.localScale = restScale * .4f;

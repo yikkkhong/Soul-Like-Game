@@ -65,6 +65,9 @@ namespace Soul
         [Min(.1f)] public float impactFlameLifetime=1.1f, scorchWaveSeconds=.45f;
         [Min(1)] public float ringSpinSpeed=265f;
         [Header("Crimson rupture orb (world seconds)")]
+        [Range(0,1)] public float flaskPunishChance = .8f;
+        [Min(0f)] public float postureRegenDelay = 6f;
+        public Vector2 postureRegenPerSecond = new Vector2(12f,18f);
         [Range(0,1)] public float punishChance = .36f;
         [Min(.1f)] public float punishCooldown = 6f, punishTell = .44f, punishSpeed = 22f;
         [Min(.1f)] public float punishBlastRadius = 1.65f, punishDamage = 19f;

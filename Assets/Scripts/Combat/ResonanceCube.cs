@@ -55,6 +55,8 @@ namespace Soul
             if (phase != Phase.Flying) return;
             var receiver = collision.collider.GetComponentInParent<WardEmitter>();
             if (receiver) receiver.Hit(Tuning.throwPoise, WardStrike.Debris,collision.GetContact(0).point,-collision.GetContact(0).normal);
+            var gear = collision.collider.GetComponentInParent<GearConstruct>();
+            if (gear && gear.Targetable) gear.Strike(20f, Tuning.throwPoise);
             Shatter(collision.GetContact(0).point);
         }
 
@@ -77,6 +79,7 @@ namespace Soul
 
         void Update()
         {
+            if (TimeManager.GameplaySuspended) return;
             if (phase == Phase.Flying)
             {
                 if (Time.time >= deadline) Shatter(body.position);

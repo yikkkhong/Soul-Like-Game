@@ -32,6 +32,7 @@ MonoBehaviour:
   knockbackTime: 0.14
   knockbackDistance: 0.48
   edgeOpacity: 0.82
+  meleeDamageMultiplier: 1.22
   slashReach: 3.4
   slashArc: 135
   slashDuration: 0.19

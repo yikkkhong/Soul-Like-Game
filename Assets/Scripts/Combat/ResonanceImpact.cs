@@ -29,9 +29,9 @@ namespace Soul
             clock.ContactPause(slam ? settings.slamHitstop : settings.meleeHitstop);
         }
 
-        public void Reward(CombatReward reward, Vector3 point)
+        public void Reward(CombatReward reward, Vector3 point, bool includeStop = true)
         {
-            clock.Reward(reward);
+            clock.Reward(reward, includeStop);
             if (reward == CombatReward.Dodge) return;
             bool big = reward == CombatReward.Finisher;
             if (synth) synth.Play(big ? CombatSound.Boom : CombatSound.Clang);
@@ -39,7 +39,7 @@ namespace Soul
             if (big) Burst(point, settings.fragmentCount * 4, 2f);
             if (!rewardRing) return;
             radius = big ? settings.finisherRingRadius : settings.parryRingRadius;
-            ringStart = Time.unscaledTime;
+            ringStart = TimeManager.GameTime;
             rewardRing.transform.SetPositionAndRotation(point, view.transform.rotation);
             rewardRing.transform.localScale = Vector3.one * .1f;
             rewardRing.sharedMaterial = big ? gold : cyan;
@@ -60,9 +60,10 @@ namespace Soul
 
         void LateUpdate()
         {
+            if (TimeManager.GameplaySuspended) return;
             if (rewardRing && rewardRing.enabled)
             {
-                float t = Mathf.Clamp01((Time.unscaledTime-ringStart)/settings.ringDuration);
+                float t = Mathf.Clamp01((TimeManager.GameTime-ringStart)/settings.ringDuration);
                 rewardRing.transform.localScale = Vector3.one * Mathf.Lerp(.12f,radius,1f-(1f-t)*(1f-t));
                 rewardRing.widthMultiplier = .12f * (1f-t);
                 rewardRing.enabled = t < 1f;

@@ -82,6 +82,7 @@ namespace Soul
 
         void Update()
         {
+            if (TimeManager.GameplaySuspended) return;
             AnimateBlast();
             if (!InFlight) return;
             if (Time.time >= expires) { End(); return; }
@@ -96,9 +97,9 @@ namespace Soul
                     flashed = true;
                     if ((barrage || crimson) && source.player.impact.synth)
                         source.player.impact.synth.Play(CombatSound.OrbCue);
-                    flashUntil = Time.unscaledTime + Tuning.parryWindow;
+                    flashUntil = TimeManager.GameTime + Tuning.parryWindow;
                 }
-                parryFlash.enabled = flashed && Time.unscaledTime < flashUntil;
+                parryFlash.enabled = flashed && TimeManager.GameTime < flashUntil;
                 if (parryFlash.enabled) parryFlash.transform.rotation = source.player.motor.view.transform.rotation;
             }
             if (step <= 0) return;

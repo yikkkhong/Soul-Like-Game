@@ -34,6 +34,7 @@ namespace Soul
 
         void Update()
         {
+            if (TimeManager.GameplaySuspended) return;
             if (!propagating) return;
             float current = Distance;
             float next = Mathf.Min(boss.tuning.slamRadius,radius+boss.tuning.waveSpeed*Time.deltaTime);

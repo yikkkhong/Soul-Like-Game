@@ -28,7 +28,7 @@ namespace Soul
         public void FadeForOverdrive(float seconds)
         {
             charging = true;
-            fadeStart = Time.unscaledTime;
+            fadeStart = TimeManager.GameTime;
             fadeLevel = phase1Source.volume;
             chargeDuration = Mathf.Max(.01f,seconds);
         }
@@ -52,9 +52,10 @@ namespace Soul
 
         void Update()
         {
+            if (TimeManager.GameplaySuspended) return;
             if (!started) return;
             if (charging && !ending)
-                phase1Source.volume = fadeLevel*(1f-Mathf.SmoothStep(0,1,(Time.unscaledTime-fadeStart)/chargeDuration));
+                phase1Source.volume = fadeLevel*(1f-Mathf.SmoothStep(0,1,(TimeManager.GameTime-fadeStart)/chargeDuration));
             else Fade(phase1Source,!ending && !overdrive);
             Fade(phase2Source,!ending && overdrive);
         }

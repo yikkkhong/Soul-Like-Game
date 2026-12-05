@@ -12,6 +12,7 @@ namespace Soul
         public CoreTelekinesis shield;
         public LineRenderer edge;
         public WardEmitter opponent;
+        public GearConstruct[] courtyardGears;
         ResonanceSettings Tuning => impact.settings;
         float parryUntil = -1f, nextGuard;
         bool guarding, perfect;
@@ -21,6 +22,7 @@ namespace Soul
         public int LandedHits { get; private set; }
         float comboTime, swingStart, duration, readyAt, chainDeadline, bufferUntil = -1f;
         bool active, contacted;
+        public bool Swinging => active;
         float lastProgress;
         float Reach => Tuning.slashReach*(swing==5 ? Tuning.slamReachScale : 1f);
 
@@ -52,7 +54,8 @@ namespace Soul
 
         void Update()
         {
-            if (motor.ScriptedMotion || vitals.Health<=0)
+            if (TimeManager.GameplaySuspended) return;
+            if (motor.Drinking || motor.ScriptedMotion || vitals.Health<=0)
             {
                 ResetCombo();
                 guarding = false;
@@ -67,7 +70,7 @@ namespace Soul
             if (click && !guarding && !motor.Dodging) bufferUntil = comboTime + Tuning.inputBuffer;
             if (impact.clock.HitStopped) return;
 
-            float now = Time.unscaledTime;
+            float now = TimeManager.GameTime;
             if (guarding && (key==null || !key.fKey.isPressed))
             {
                 guarding = false;
@@ -126,46 +129,57 @@ namespace Soul
 
         void TryContact(float previous,float progress)
         {
-            if (!opponent.hurtbox.enabled) return;
+            if (courtyardGears != null)
+                foreach (var gear in courtyardGears)
+                    if (gear && gear.Targetable && ContactTarget(gear.hull, gear, previous, progress)) return;
+            if (opponent.hurtbox.enabled) ContactTarget(opponent.hurtbox, null, previous, progress);
+        }
+
+        bool ContactTarget(Collider target, GearConstruct gear, float previous, float progress)
+        {
             Vector3 origin=transform.position+Vector3.up;
-            Vector3 point=opponent.hurtbox.ClosestPoint(origin);
+            Vector3 point=target.ClosestPoint(origin);
             Vector3 delta=point-origin;
-            if (delta.magnitude>Reach) return;
+            if (delta.magnitude>Reach) return false;
             float angle=Vector3.SignedAngle(sweep*Vector3.forward,Vector3.ProjectOnPlane(delta,Vector3.up),Vector3.up);
             if (swing==3)
             {
                 // Opposing edges sweep both halves of the circle, including at low frame rates.
                 float a=360*Mathf.Clamp01((previous-.12f)/.78f), b=360*Mathf.Clamp01((progress-.12f)/.78f);
                 float offset=Mathf.Repeat(angle-a+20f,180f);
-                if (offset>b-a+40f) return;
+                if (offset>b-a+40f) return false;
             }
-            else if (Mathf.Abs(angle)>Tuning.slashArc*.5f) return;
-            if (Physics.Linecast(origin,point,out var hit) && hit.collider!=opponent.hurtbox) return;
+            else if (Mathf.Abs(angle)>Tuning.slashArc*.5f) return false;
+            if (Physics.Linecast(origin,point,out var hit) && hit.collider!=target) return false;
             bool slam=swing==5;
-            if (!opponent.Hit(Tuning.slashPoise*(slam ? Tuning.slamPostureScale : 1f),
-                slam ? WardStrike.HeavySlash : WardStrike.Slash,point,delta.normalized)) return;
+            if (gear) gear.Strike((slam ? 20f : 10f) * Tuning.meleeDamageMultiplier, Tuning.slashPoise*(slam ? Tuning.slamPostureScale : 1f));
+            else if (!opponent.Hit(Tuning.slashPoise*(slam ? Tuning.slamPostureScale : 1f),
+                slam ? WardStrike.HeavySlash : WardStrike.Slash,point,delta.normalized)) return false;
             contacted=true;
             LandedHits++;
-            if (LandedHits%3==0 && opponent.drops) opponent.drops.Scatter();
+            if (!gear && LandedHits%3==0 && opponent.drops) opponent.drops.Scatter();
             impact.BladeContact(point,slam);
+            return true;
         }
 
         public GuardResult Receive(Vector3 point) => Receive(point,Tuning.shotDamage);
 
-        public GuardResult Receive(Vector3 point,float damage)
+        public GuardResult Receive(Vector3 point,float damage) => Receive(point, damage, opponent.transform.position, true);
+
+        public GuardResult Receive(Vector3 point,float damage, Vector3 source, bool scatter)
         {
-            if (Time.unscaledTime <= parryUntil)
+            if (TimeManager.GameTime <= parryUntil)
             {
                 perfect = true;
                 parryUntil = -1f;
-                nextGuard = Time.unscaledTime;
+                nextGuard = TimeManager.GameTime;
                 impact.Reward(CombatReward.Parry,point);
-                if(opponent.drops) opponent.drops.Scatter();
+                if(scatter && opponent.drops) opponent.drops.Scatter();
                 return GuardResult.Reflected;
             }
             if (shield.Absorb()) return GuardResult.Blocked;
             if (guarding && vitals.SpendStamina(Tuning.blockCost)) return GuardResult.Blocked;
-            vitals.TryDamage(damage,opponent.transform.position);
+            vitals.TryDamage(damage,source);
             return GuardResult.Hit;
         }
     }

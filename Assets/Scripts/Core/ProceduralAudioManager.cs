@@ -1,7 +1,7 @@
 using UnityEngine;
 namespace Soul
 {
-    public enum CombatSound { Clang, Debris, Pull, Dash, Warning, Boom, Swing, MeleeHit, Ignition, PowerUp, ShieldCrack, OrbCue, SawScreech, Turbine, PowerDown, Pierce }
+    public enum CombatSound { Clang, Debris, Pull, Dash, Warning, Boom, Swing, MeleeHit, Ignition, PowerUp, ShieldCrack, OrbCue, SawScreech, Turbine, PowerDown, Pierce, ExecutionCharge }
 
     [RequireComponent(typeof(AudioSource))]
     public sealed class ProceduralAudioManager : MonoBehaviour
@@ -9,12 +9,13 @@ namespace Soul
         public SynthSettings mix;
         readonly AudioClip[] clips = new AudioClip[(int)CombatSound.SawScreech+1];
         AudioSource speaker;
-        AudioClip turbine, powerDown, pierce;
+        AudioClip turbine, powerDown, pierce, executionCharge;
         const int Rate = 44100;
 
         void Awake()
         {
             speaker = GetComponent<AudioSource>();
+            executionCharge = Render(CombatSound.ExecutionCharge, .45f);
             pierce = Render(CombatSound.Pierce,.18f);
             powerDown = Render(CombatSound.PowerDown, .92f);
             float[] lengths = { .55f, .39f, .34f, .21f, .78f, 1.08f, .18f, .23f, .47f, 3f, .42f, .10f, .43f };
@@ -40,6 +41,11 @@ namespace Soul
                         float scrape = 1280f*t - 475f*t*u;
                         v = (.34f*Tone(scrape)+.24f*Tone(1.43f*scrape)
                             +.55f*(noise-lowNoise)*(.65f+.35f*Tone(47f*t)))*Mathf.Exp(-4f*t);
+                        break;
+                    case CombatSound.ExecutionCharge:
+                        float rise = 41f*t + 62f*t*t;
+                        v = (.57f*Tone(rise)+.21f*Tone(2f*rise)+.15f*Tone(4.02f*rise))
+                            * Mathf.Lerp(.35f,1f,u);
                         break;
                     case CombatSound.Pierce:
                         float edge = 1640*t - 670*t*u;
@@ -99,6 +105,7 @@ namespace Soul
 
         public void Play(CombatSound sound)
         {
+            if (sound == CombatSound.ExecutionCharge) { speaker.PlayOneShot(executionCharge, mix.master); return; }
             if (sound == CombatSound.Pierce) { speaker.PlayOneShot(pierce,mix.master*mix.meleeHit); return; }
             if (sound == CombatSound.PowerDown) { speaker.PlayOneShot(powerDown,mix.master*mix.boom); return; }
             if (sound == CombatSound.Turbine) { PlayTurbine(.6f); return; }
@@ -123,9 +130,67 @@ namespace Soul
             speaker.PlayOneShot(turbine,mix.master*mix.warning);
         }
 
+        AudioClip flaskChime;
+        public void PlayFlaskChime()
+        {
+            if (!flaskChime)
+            {
+                float[] notes = new float[Rate * 3 / 4];
+                for (int i = 0; i < notes.Length; i++)
+                {
+                    float t = (float)i / Rate;
+                    float angle = 2f * Mathf.PI * 660f * t;
+                    notes[i] = (.45f*Mathf.Sin(angle) + .30f*Mathf.Sin(angle*1.5f) + .1f*Mathf.Sin(angle*3f))
+                        * Mathf.Exp(-7f*t) * Mathf.Clamp01(t*100f) * Mathf.Clamp01((.75f-t)*50f);
+                }
+                flaskChime = AudioClip.Create("Resonance flask", notes.Length, 1, Rate, false);
+                flaskChime.SetData(notes, 0);
+            }
+            speaker.PlayOneShot(flaskChime, mix.master);
+        }
+
+        AudioSource wind;
+        AudioClip windLoop;
+
+        public void SetExploring(bool exploring)
+        {
+            if (!exploring)
+            {
+                if (wind) wind.Stop();
+                return;
+            }
+            if (!wind)
+            {
+                const int rate = 16000, seconds = 8;
+                var samples = new float[rate * seconds];
+                var random = new System.Random(581);
+                float low = 0f;
+                for (int i = 0; i < samples.Length; i++)
+                {
+                    float t = (float)i / rate;
+                    float phase = 2f * Mathf.PI * t;
+                    low = Mathf.Lerp(low, (float)random.NextDouble()*2f-1f, .026f);
+                    float gust = .55f - .4f*Mathf.Cos(phase / seconds);
+                    float seam = Mathf.Clamp01(Mathf.Min(t, seconds-t) * 8f);
+                    samples[i] = low*gust*seam + .09f*Mathf.Sin(phase*55f) + .04f*Mathf.Sin(phase*82.5f);
+                }
+                windLoop = AudioClip.Create("Fortress wind", samples.Length, 1, rate, false);
+                windLoop.SetData(samples, 0);
+                wind = gameObject.AddComponent<AudioSource>();
+                wind.playOnAwake = false;
+                wind.loop = true;
+                wind.clip = windLoop;
+                wind.volume = .30f * mix.master;
+            }
+            if (!wind.isPlaying) wind.Play();
+        }
+
         void OnDestroy()
         {
+            if (flaskChime) Destroy(flaskChime);
+            if (windLoop) Destroy(windLoop);
             if (powerDown) Destroy(powerDown);
+            if (executionCharge) Destroy(executionCharge);
             if (pierce) Destroy(pierce);
             if (turbine) Destroy(turbine);
             foreach (var clip in clips) if (clip) Destroy(clip);

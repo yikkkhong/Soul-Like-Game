@@ -21,6 +21,7 @@ namespace Soul
         [Min(0)] public float knockbackDistance=.48f;
         [Range(0,1)] public float edgeOpacity=.82f;
         [Header("Blade and guard")]
+        [Min(0)] public float meleeDamageMultiplier = 1.22f;
         [Min(.1f)] public float slashReach = 3.4f;
         [Range(1,180)] public float slashArc = 135f;
         [Min(.01f)] public float slashDuration = .19f, slashRecovery = .29f, parryWindow = .19f, guardRecovery = .28f;

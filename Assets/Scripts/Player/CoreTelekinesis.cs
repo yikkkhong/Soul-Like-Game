@@ -8,7 +8,10 @@ namespace Soul
         public ResonanceImpact impact;
         public ResonanceCube[] debris;
         public event System.Action PullStarted;
+        CoreVitals vitals;
+        void Awake() => vitals = GetComponent<CoreVitals>();
         ResonanceCube held;
+        public bool Holding => held;
         Vector3 slot;
         float orbit;
         ResonanceSettings Tuning => impact.settings;
@@ -16,8 +19,9 @@ namespace Soul
 
         void Update()
         {
+            if (TimeManager.GameplaySuspended) return;
             var mouse = Mouse.current;
-            if (mouse == null || motor.ScriptedMotion || impact.clock.HitStopped) return;
+            if (motor.Drinking || mouse == null || motor.ScriptedMotion || impact.clock.HitStopped) return;
             if (mouse.rightButton.isPressed && Cursor.lockState == CursorLockMode.Locked)
             {
                 if (!held) Acquire();
@@ -28,6 +32,7 @@ namespace Soul
 
         void Acquire()
         {
+            ResonanceCube candidate = null;
             float closest = Tuning.pickupRange;
             foreach (var cube in debris)
             {
@@ -37,11 +42,12 @@ namespace Soul
                 float d = offset.magnitude;
                 if (d > closest) continue;
                 if (Physics.Raycast(from, offset, out var hit, d) && hit.collider.gameObject != cube.gameObject) continue;
-                held = cube;
+                candidate = cube;
                 closest = d;
             }
-            if (held)
+            if (candidate && vitals.SpendStamina(vitals.tuning.liftCost))
             {
+                held = candidate;
                 held.Lift(GetComponent<CharacterController>());
                 PullStarted?.Invoke();
                 if (impact.synth) impact.synth.Play(CombatSound.Pull);

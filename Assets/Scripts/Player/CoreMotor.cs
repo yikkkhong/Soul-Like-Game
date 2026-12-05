@@ -9,6 +9,8 @@ namespace Soul
         public OrbitCamera view;
         public ProceduralAudioManager synth;
         public bool ScriptedMotion { get; set; }
+        ResonanceFlask flask;
+        public bool Drinking => flask && flask.Channeling;
         CharacterController body;
         CoreVitals vitals;
         Vector3 velocity, dashHeading;
@@ -21,11 +23,23 @@ namespace Soul
         void Awake()
         {
             body = GetComponent<CharacterController>();
+            flask = GetComponent<ResonanceFlask>();
             vitals = GetComponent<CoreVitals>();
+        }
+
+        public void PlaceAt(Vector3 position, Quaternion rotation)
+        {
+            if (!body) body = GetComponent<CharacterController>();
+            body.enabled = false;
+            transform.SetPositionAndRotation(position, rotation);
+            body.enabled = true;
+            velocity = Vector3.zero;
+            fallSpeed = dashLeft = nextDodge = 0f;
         }
 
         void Update()
         {
+            if (TimeManager.GameplaySuspended) return;
             var keyboard = Keyboard.current;
             if (ScriptedMotion || clock.HitStopped || keyboard == null) return;
             int x = (keyboard.dKey.isPressed ? 1 : 0) - (keyboard.aKey.isPressed ? 1 : 0);
@@ -33,21 +47,23 @@ namespace Soul
             Vector3 wish = Quaternion.Euler(0, view.transform.eulerAngles.y, 0) * new Vector3(x, 0, z).normalized;
             var tuning = vitals.tuning;
             float dt = Time.unscaledDeltaTime;
-            if (keyboard.spaceKey.wasPressedThisFrame && Time.unscaledTime >= nextDodge && vitals.BeginDodge())
+            if (!Drinking && keyboard.spaceKey.wasPressedThisFrame && TimeManager.GameTime >= nextDodge && vitals.BeginDodge())
             {
                 if (view.framing) view.framing.Dash();
                 if (synth) synth.Play(CombatSound.Dash);
                 dashHeading = wish.sqrMagnitude > 0 ? wish : transform.forward;
                 dashLeft = tuning.dashDuration;
                 DodgeStarted?.Invoke();
-                nextDodge = Time.unscaledTime + dashLeft + tuning.recovery;
+                nextDodge = TimeManager.GameTime + dashLeft + tuning.recovery;
                 velocity = Vector3.zero;
             }
 
             float dashStep = Mathf.Min(dt, dashLeft);
             dashLeft -= dashStep;
             float walkStep = dt - dashStep;
-            velocity = Vector3.MoveTowards(velocity, wish * tuning.speed, tuning.acceleration * walkStep);
+            float speed = tuning.speed * (Drinking ? flask.walkMultiplier : 1f);
+            velocity = Vector3.ClampMagnitude(velocity, speed);
+            velocity = Vector3.MoveTowards(velocity, wish * speed, tuning.acceleration * walkStep);
             Vector3 travel = dashHeading * (tuning.dashSpeed * dashStep) + velocity * walkStep;
             if (body.isGrounded && fallSpeed < 0) fallSpeed = -2f;
             fallSpeed += Physics.gravity.y * dt;
