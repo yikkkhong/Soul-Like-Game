@@ -24,6 +24,7 @@ namespace Soul
         public ParticleSystem burst;
         public ProceduralAudioManager audioManager;
         public event System.Action Drank;
+        public event System.Action<int> ChargesChanged;
         public int Charges { get; private set; }
         CoreVitals vitals;
 
@@ -63,7 +64,11 @@ namespace Soul
             Refill();
         }
 
-        public void Refill() => Charges = capacity;
+        public void Refill()
+        {
+            Charges = capacity;
+            ChargesChanged?.Invoke(Charges);
+        }
 
         public void Drink()
         {
@@ -74,6 +79,7 @@ namespace Soul
             sipTime = 0f;
             released = false;
             Charges--;
+            ChargesChanged?.Invoke(Charges);
             if (crown) crown.GetPropertyBlock(original);
             Drank?.Invoke();
         }

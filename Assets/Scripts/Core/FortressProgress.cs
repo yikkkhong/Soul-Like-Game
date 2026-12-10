@@ -24,7 +24,7 @@ namespace Soul
 
         public static void ReachGate()
         {
-            PlayerPrefs.SetInt(Abilities, AbilitiesUnlocked ? 1 : 0);
+            if (AtGate) return;
             PlayerPrefs.SetInt(Checkpoint, 1);
             PlayerPrefs.Save();
         }

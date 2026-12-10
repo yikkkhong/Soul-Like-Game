@@ -2,6 +2,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Soul
 {
@@ -68,6 +70,41 @@ namespace Soul
             Current = Stage.Title;
             Unlock();
             Sweep();
+        }
+
+        System.Collections.IEnumerator Start()
+        {
+            Player.motor.synth.PrepareWind();
+            var bossHud = approach.bossHud.GetComponent<WardenHud>();
+            if (bossHud) bossHud.PrepareGlyphs();
+            // Let the first title frame initialize URP and the scene pools.
+            yield return null;
+            var camera = View.GetComponent<Camera>();
+            var pose = camera.transform;
+            pose.GetPositionAndRotation(out var position, out var rotation);
+            var target = RenderTexture.GetTemporary(96, 64, 24, RenderTextureFormat.Default);
+            var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
+            var armor = boss.mechanism.Armor;
+            var orb = boss.cadence.orbs[0];
+            var orbPosition = orb.skin.transform.position;
+            try
+            {
+                var gateCenter = approach.gate.bounds.center;
+                pose.SetPositionAndRotation(gateCenter - Vector3.forward * 7f, Quaternion.identity);
+                RenderPipeline.SubmitRenderRequest(camera, request);
+                armor.Preview(true);
+                var forward = boss.mechanism.housing.forward;
+                orb.Preview(boss.core.bounds.center - forward * 2f, true);
+                pose.SetPositionAndRotation(boss.core.bounds.center - forward * 10f, Quaternion.LookRotation(forward));
+                RenderPipeline.SubmitRenderRequest(camera, request);
+            }
+            finally
+            {
+                orb.Preview(orbPosition, false);
+                armor.Preview(false);
+                pose.SetPositionAndRotation(position, rotation);
+                RenderTexture.ReleaseTemporary(target);
+            }
         }
 
         void ResetProgress()

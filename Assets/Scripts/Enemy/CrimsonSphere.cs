@@ -16,7 +16,6 @@ namespace Soul
 
         void StartBlackFlame()
         {
-            if (!fireEffects) BuildBlackFlame();
             if (!burning) normalSize = skin.transform.localScale;
             burning = true;
             skin.transform.localScale = normalSize*FireSettings.fireballScale;
@@ -63,6 +62,7 @@ namespace Soul
             corona.positionCount=32;
             corona.sharedMaterial=crimsonFire;
             crossRing=Instantiate(corona,fireEffects.transform);
+            corona.enabled = crossRing.enabled = false;
             crossRing.name="Counter-rotating crimson ring";
         }
 

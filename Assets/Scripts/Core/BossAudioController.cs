@@ -10,6 +10,12 @@ namespace Soul
         bool started, charging, overdrive, ending;
         float fadeStart, fadeLevel, chargeDuration;
 
+        void Awake()
+        {
+            if (phase1BGM) phase1BGM.LoadAudioData();
+            if (phase2BGM) phase2BGM.LoadAudioData();
+        }
+
         public void StartEncounter()
         {
             if (started) return;

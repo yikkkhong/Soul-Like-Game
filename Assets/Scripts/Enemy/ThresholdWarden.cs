@@ -4,7 +4,7 @@ namespace Soul
 {
     public enum WardenState { Recovery, OrbCue, SlamCue, Exposed, Defeated, LungeCue, Lunging, Dropping, Volley, Transforming, SawCue, SawChase, SawBrake, SawDrift, RailCue, RailVolley, RailRecall, CrimsonCue, CrimsonFlight, Collapsing, Reassembling }
 
-    public sealed partial class ThresholdWarden : MonoBehaviour
+    public sealed partial class ThresholdWarden : MonoBehaviour, IBossHudTarget
     {
         public WardenSettings tuning;
         public WardEmitter ward;
@@ -12,6 +12,7 @@ namespace Soul
         public Transform outerRing;
         public LineRenderer footprint;
         public Material dormant, orbBlue, slamRed, exposedGold;
+        public string DisplayName => "THRESHOLD WARDEN";
         public float Health { get; private set; }
         public event System.Action<float> Damaged;
         public float Posture { get; private set; }
@@ -71,16 +72,6 @@ namespace Soul
 
         void BeginStandUp()
         {
-            if (assembly == null)
-            {
-                assembly = new Transform[3+outerRing.childCount];
-                assembly[0]=mechanism.housing;
-                assembly[1]=ward.rotor.transform;
-                assembly[2]=outerRing;
-                for (int i=3;i<assembly.Length;i++) assembly[i]=outerRing.GetChild(i-3);
-                fallen=new Pose[assembly.Length];
-                risen=new Pose[assembly.Length];
-            }
             for (int i=0;i<assembly.Length;i++) fallen[i]=new Pose(assembly[i]);
             mechanism.RestoreCollapse();
             for (int i=0;i<assembly.Length;i++) risen[i]=new Pose(assembly[i]);
@@ -113,6 +104,14 @@ namespace Soul
 
         void Awake()
         {
+            assembly = new Transform[3+outerRing.childCount];
+            assembly[0]=mechanism.housing;
+            assembly[1]=ward.rotor.transform;
+            assembly[2]=outerRing;
+            for (int i=3;i<assembly.Length;i++) assembly[i]=outerRing.GetChild(i-3);
+            fallen=new Pose[assembly.Length];
+            risen=new Pose[assembly.Length];
+            PrepareSpecialAttacks();
             Health = tuning.health;
             Posture = PhaseTwo ? tuning.phaseTwoPosture : tuning.posture;
             chargeSize = core.transform.localScale;

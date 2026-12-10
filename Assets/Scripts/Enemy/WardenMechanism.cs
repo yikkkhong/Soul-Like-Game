@@ -36,6 +36,15 @@ namespace Soul
             for(int i=0;i<mountRest.Length;i++) mountRest[i]=Outer.GetChild(i).localRotation;
         }
 
+        void Start()
+        {
+            BuildSmoke();
+            unbound = housing.gameObject.AddComponent<UnboundArmor>();
+            unbound.Build(boss);
+        }
+
+        internal UnboundArmor Armor => unbound;
+
         public void ExecutionPush(Vector3 position) => transform.position = ClampArena(position);
 
         Vector3 ClampArena(Vector3 pos)
@@ -111,7 +120,7 @@ namespace Soul
             sawOuterStart = Outer.rotation;
             sawInnerStart = Inner.rotation;
             nextSawHit = 0f;
-            sawTarget = boss.ward.player.GetComponent<CharacterController>();
+            sawTarget = boss.ward.player.Body;
             foreach (var lamp in lamps) lamp.sharedMaterial = boss.slamRed;
         }
 
@@ -244,8 +253,7 @@ namespace Soul
                 capsule.height += extra;
                 capsule.center -= Vector3.up*(extra*.5f);
             }
-            unbound = housing.gameObject.AddComponent<UnboundArmor>();
-            unbound.Build(boss);
+            unbound.Activate();
             for (int i=0;i<lamps.Length;i++) lamps[i].sharedMaterial = OverdriveLamp(i);
         }
 

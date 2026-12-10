@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Soul
 {
-    // Built on ignition. The existing casemates stay under the combat recoil carrier.
+    // Keep the combat mounts in place while the Phase 2 geometry is parked.
     public sealed class UnboundArmor : MonoBehaviour
     {
         ThresholdWarden boss;
@@ -16,6 +16,9 @@ namespace Soul
         Transform[] teeth;
         Material hotEdge;
         float extension;
+        readonly MeshRenderer[] vanes = new MeshRenderer[6];
+        readonly ParticleSystem[] embers = new ParticleSystem[2];
+        Material[] litFaces, coldFaces;
 
         public void Build(ThresholdWarden owner)
         {
@@ -39,6 +42,9 @@ namespace Soul
             cinder.SetColor("_BaseColor", new Color(.28f,.015f,.012f));
             cinder.EnableKeyword("_EMISSION");
             cinder.SetColor("_EmissionColor", new Color(.8f,.018f,.008f));
+            litFaces = new[] { boss.slamRed, boss.exposedGold };
+            coldFaces = new[] { boss.dormant, boss.dormant };
+            int index = 0;
             for (int side = -1; side <= 1; side += 2)
             {
                 for (int feather = 0; feather < 3; feather++)
@@ -51,11 +57,39 @@ namespace Soul
                         * Quaternion.AngleAxis(side == 1 ? 0 : 180, Vector3.up);
                     vane.localScale = new Vector3(3.6f - .48f * feather, .62f - .06f * feather, .29f);
                     vane.gameObject.AddComponent<MeshFilter>().sharedMesh = blade;
-                    vane.gameObject.AddComponent<MeshRenderer>().sharedMaterials = new[] {boss.slamRed, boss.exposedGold};
-                    if (feather == 0) AddEmbers(vane);
+                    var renderer = vane.gameObject.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterials = litFaces;
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    vanes[index++] = renderer;
+                    if (feather == 0) embers[side < 0 ? 0 : 1] = AddEmbers(vane);
                 }
             }
+            foreach (var light in wings.GetComponentsInChildren<Light>(true)) light.shadows = LightShadows.None;
+            BuildTeeth();
+            SetSawExtension(0f);
             Open(0f);
+            wings.gameObject.SetActive(false);
+            enabled = false;
+        }
+
+        public void Activate()
+        {
+            wings.gameObject.SetActive(true);
+            foreach (var emitter in embers) emitter.Play();
+            enabled = true;
+        }
+
+        internal void Preview(bool visible)
+        {
+            if (visible) wings.gameObject.SetActive(true);
+            Open(visible ? 1f : 0f);
+            SetSawExtension(visible ? 1f : 0f);
+            foreach (var emitter in embers)
+            {
+                if (visible) emitter.Emit(4);
+                else emitter.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            if (!visible) wings.gameObject.SetActive(false);
         }
 
         // A folded, double-sided lance with a narrow gold cutting edge.
@@ -71,7 +105,7 @@ namespace Soul
             return mesh;
         }
 
-        void AddEmbers(Transform tip)
+        ParticleSystem AddEmbers(Transform tip)
         {
             var go = new GameObject("Wake embers");
             go.transform.SetParent(tip, false);
@@ -99,20 +133,20 @@ namespace Soul
             renderer.lengthScale = 1.8f;
             renderer.velocityScale = .08f;
             renderer.sharedMaterial = cinder;
-            sparks.Play();
+            main.playOnAwake = false;
+            var particleLights = sparks.lights;
+            particleLights.enabled = false;
+            return sparks;
         }
 
         public void SetPowered(bool powered)
         {
             if (extension > 0f) SetSawExtension(0);
-            var faces = powered ? new[]{boss.slamRed,boss.exposedGold} : new[]{boss.dormant,boss.dormant};
-            foreach (Transform vane in wings)
+            foreach (var vane in vanes) vane.sharedMaterials = powered ? litFaces : coldFaces;
+            foreach (var emitter in embers)
             {
-                vane.GetComponent<MeshRenderer>().sharedMaterials = faces;
-                var embers = vane.GetComponentInChildren<ParticleSystem>();
-                if (!embers) continue;
-                if (powered) embers.Play();
-                else embers.Stop(true,ParticleSystemStopBehavior.StopEmitting);
+                if (powered) emitter.Play();
+                else emitter.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             }
             if (powered) wings.SetLocalPositionAndRotation(Vector3.forward*.85f,Quaternion.identity);
         }
@@ -123,24 +157,27 @@ namespace Soul
             wings.localScale = Vector3.one * Mathf.Max(.001f,opening);
         }
 
+        void BuildTeeth()
+        {
+            hotEdge = new Material(boss.slamRed);
+            hotEdge.EnableKeyword("_EMISSION");
+            hotEdge.SetColor("_EmissionColor", new Color(4f,.42f,.025f));
+            teeth = new Transform[mounts.Length];
+            var faces = new[] {boss.slamRed,hotEdge};
+            for (int i=0;i<teeth.Length;i++)
+            {
+                var tooth = new GameObject("Saw tooth").transform;
+                tooth.SetParent(mounts[i],false);
+                tooth.gameObject.AddComponent<MeshFilter>().sharedMesh = blade;
+                var renderer = tooth.gameObject.AddComponent<MeshRenderer>();
+                renderer.sharedMaterials = faces;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                teeth[i] = tooth;
+            }
+        }
+
         public void SetSawExtension(float fraction)
         {
-            if (teeth == null)
-            {
-                hotEdge = new Material(boss.slamRed);
-                hotEdge.EnableKeyword("_EMISSION");
-                hotEdge.SetColor("_EmissionColor", new Color(4f,.42f,.025f));
-                teeth = new Transform[mounts.Length];
-                var faces = new[] {boss.slamRed,hotEdge};
-                for (int i=0;i<teeth.Length;i++)
-                {
-                    var tooth = new GameObject("Saw tooth").transform;
-                    tooth.SetParent(mounts[i],false);
-                    tooth.gameObject.AddComponent<MeshFilter>().sharedMesh = blade;
-                    tooth.gameObject.AddComponent<MeshRenderer>().sharedMaterials = faces;
-                    teeth[i] = tooth;
-                }
-            }
             extension = Mathf.SmoothStep(0,1,fraction);
             for (int i=0;i<teeth.Length;i++)
             {

@@ -24,10 +24,10 @@ MonoBehaviour:
   executionReach: 2.2
   executionFraction: 0.15
   openingDelay: 1.4
-  recovery: 1.2
+  recovery: 0.8
   orbCue: 0.72
   slamCue: 1.05
-  phaseTwoDurationScale: 0.7
+  phaseTwoDurationScale: 0.6
   phaseTwoBoltSpeedScale: 1.35
   transformationTime: 3
   overdriveLift: 1.65
@@ -35,8 +35,8 @@ MonoBehaviour:
   formationScale: 1.23
   shoveDistance: 2.7
   shockDuration: 0.4
-  recoveryMultiplier: 0.43
-  glideMultiplier: 1.65
+  recoveryMultiplier: 0.35
+  glideMultiplier: 2.2
   minimumCue: 0.52
   minimumSlamCue: 0.72
   barrageCount: 7
@@ -90,6 +90,8 @@ MonoBehaviour:
   scorchWaveSeconds: 0.45
   ringSpinSpeed: 265
   flaskPunishChance: 0.8
+  postureRegenDelay: 6
+  postureRegenPerSecond: {x: 12, y: 18}
   punishChance: 0.36
   punishCooldown: 6
   punishTell: 0.44

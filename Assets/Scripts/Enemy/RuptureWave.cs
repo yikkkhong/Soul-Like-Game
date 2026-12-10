@@ -38,7 +38,7 @@ namespace Soul
             if (!propagating) return;
             float current = Distance;
             float next = Mathf.Min(boss.tuning.slamRadius,radius+boss.tuning.waveSpeed*Time.deltaTime);
-            float padding = Player.GetComponent<CharacterController>().radius + boss.tuning.waveWidth*.5f;
+            float padding = Player.Body.radius + boss.tuning.waveWidth*.5f;
             // Sweep relative to the moving player so a dash or a slow frame cannot skip the front.
             if (!crossed && previousDistance-radius >= -padding && current-next <= padding)
             {

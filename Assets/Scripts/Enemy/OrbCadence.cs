@@ -17,20 +17,33 @@ namespace Soul
             }
         }
 
+        Material barrageGlow;
+
+        void Awake()
+        {
+            int size = Mathf.Clamp(boss.tuning.barrageCount, 2, 12);
+            int existing = orbs.Length;
+            if (existing < size)
+            {
+                System.Array.Resize(ref orbs, size);
+                for (int i = existing; i < size; i++)
+                    orbs[i] = Instantiate(orbs[0], orbs[0].transform.parent);
+            }
+            barrageGlow = new Material(orbs[0].incoming);
+            barrageGlow.EnableKeyword("_EMISSION");
+            barrageGlow.SetColor("_EmissionColor", new Color(.16f, 1.7f, 6f));
+            foreach (var orb in orbs) orb.PrepareBarrage(barrageGlow);
+            orbs[0].PrepareCrimson();
+        }
+
+        void OnDestroy()
+        {
+            if (barrageGlow) Destroy(barrageGlow);
+        }
+
         public void Begin()
         {
-            count = 2;
-            if (boss.PhaseTwo)
-            {
-                count = Mathf.Clamp(boss.tuning.barrageCount, 2, 12);
-                if (orbs.Length < count)
-                {
-                    int firstNew = orbs.Length;
-                    System.Array.Resize(ref orbs, count);
-                    for (int i = firstNew; i < count; i++)
-                        orbs[i] = Instantiate(orbs[0], orbs[0].transform.parent);
-                }
-            }
+            count = boss.PhaseTwo ? Mathf.Clamp(boss.tuning.barrageCount, 2, Mathf.Min(12, orbs.Length)) : 2;
             fired = 0;
             untilBeat = 0f;
             Shoot();

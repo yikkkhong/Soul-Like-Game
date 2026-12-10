@@ -1,60 +1,36 @@
 using UnityEngine;
-using UnityEngine.Serialization;
-using UnityEngine.UI;
 
 namespace Soul
 {
-    public sealed class WardenHud : MonoBehaviour
+    /// <summary>
+    /// Threshold-warden specific presentation layered on the shared boss HUD.
+    /// </summary>
+    public sealed class WardenHud : BossHud
     {
-        public ThresholdWarden boss;
-        public Image health;
-        [FormerlySerializedAs("goldRim")] public Image damageTrail;
-        [FormerlySerializedAs("status")] public Text damageNumber;
-        public Text encounterTitle;
-        float trailing = 1f, total, lastHit;
+        const string UnboundTitle = "THRESHOLD WARDEN — UNBOUND";
+
+        ThresholdWarden Warden => boss as ThresholdWarden;
         bool unbound;
 
-        void OnEnable() => boss.Damaged += RecordHit;
-        void OnDisable() => boss.Damaged -= RecordHit;
+        protected override bool SnapTrail => Warden != null && Warden.State == WardenState.Transforming;
 
-        void RecordHit(float damage)
+        protected override void OnHudEnabled() => unbound = false;
+
+        protected override void OnHudTick(float healthFraction)
         {
-            float now = TimeManager.GameTime;
-            total = (now-lastHit >= 1.5f ? 0f : total) + damage;
-            lastHit = now;
-            damageNumber.text = Mathf.RoundToInt(total).ToString();
+            var warden = Warden;
+            if (unbound || warden == null) return;
+            if (warden.State != WardenState.Transforming && !warden.PhaseTwo) return;
+            unbound = true;
+            if (encounterTitle) encounterTitle.text = UnboundTitle;
+            if (health) health.color = new Color(.86f, .075f, .12f);
         }
 
-        // Drive actual rectangle width, independent of sprite borders or Image fill thresholds.
-        static void SetWidth(RectTransform rect, float fraction)
+        public override void PrepareGlyphs()
         {
-            Vector2 anchor = rect.anchorMax;
-            if (anchor.x == fraction) return;
-            anchor.x = fraction;
-            rect.anchorMax = anchor;
-        }
-
-        void LateUpdate()
-        {
-            if (TimeManager.GameplaySuspended) return;
-            float hp = Mathf.Clamp01(boss.Health/boss.MaxHealth);
-            bool transforming = boss.State == WardenState.Transforming;
-            if (!unbound && (transforming || boss.PhaseTwo))
-            {
-                unbound = true;
-                encounterTitle.text = "THRESHOLD WARDEN — UNBOUND";
-                health.color = new Color(.86f,.075f,.12f);
-            }
-            float age = TimeManager.GameTime-lastHit;
-            if (hp == 0f || transforming || hp >= trailing) trailing = hp;
-            else if (age >= .35f) trailing = Mathf.MoveTowards(trailing,hp,Time.unscaledDeltaTime*.65f);
-            SetWidth(health.rectTransform,hp);
-            SetWidth(damageTrail.rectTransform,trailing);
-            if (total > 0f && age >= 1.5f)
-            {
-                total = 0f;
-                damageNumber.text = "";
-            }
+            base.PrepareGlyphs();
+            if (encounterTitle && encounterTitle.font && encounterTitle.font.dynamic)
+                encounterTitle.font.RequestCharactersInTexture(UnboundTitle, encounterTitle.fontSize, encounterTitle.fontStyle);
         }
     }
 }

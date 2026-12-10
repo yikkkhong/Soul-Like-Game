@@ -17,9 +17,8 @@ namespace Soul
             collapsed = true;
             sparkCredit = 6;
             smokeCredit = 2;
-            if (!smoke) BuildSmoke();
             foreach (var lamp in lamps) lamp.sharedMaterial = boss.dormant;
-            if (unbound) unbound.SetPowered(false);
+            if (unbound.enabled) unbound.SetPowered(false);
         }
 
         public void UpdateCollapse(float dt)
@@ -80,7 +79,7 @@ namespace Soul
             Outer.localScale = outerSize*(boss.PhaseTwo ? T.formationScale : 1f);
             for (int i=0; i<mountPositions.Length; i++)
                 Outer.GetChild(i).SetLocalPositionAndRotation(mountPositions[i],mountRest[i]);
-            if (unbound) unbound.SetPowered(true);
+            if (unbound.enabled) unbound.SetPowered(true);
         }
 
         void BuildSmoke()

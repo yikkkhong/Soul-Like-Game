@@ -23,20 +23,53 @@ namespace Soul
         bool crimson;
         LineRenderer blast;
         float blastStart;
-        public Material CrimsonMaterial
+        public Material CrimsonMaterial => crimsonSkin;
+
+        void Awake()
         {
-            get
+            if (returnTrail) originalTrail = returnTrail.sharedMaterial;
+            foreach (var light in GetComponentsInChildren<Light>(true)) light.shadows = LightShadows.None;
+        }
+
+        public void PrepareBarrage(Material glow) => barrageGlow = glow;
+
+        public void PrepareCrimson()
+        {
+            crimsonSkin = new Material(incoming);
+            crimsonSkin.SetColor("_BaseColor", new Color(.055f,.002f,.012f));
+            crimsonSkin.EnableKeyword("_EMISSION");
+            crimsonSkin.SetColor("_EmissionColor", new Color(.36f,.001f,.02f));
+            crimsonFire = new Material(crimsonSkin);
+            crimsonFire.SetColor("_EmissionColor", new Color(3.2f,.012f,.14f));
+            BuildBlackFlame();
+            BuildBlast();
+        }
+
+        // Draw the real trail vertices and particle streams without starting a shot.
+        internal void Preview(Vector3 point, bool visible)
+        {
+            skin.transform.position = point;
+            skin.enabled = visible;
+            skin.sharedMaterial = visible ? barrageGlow : incoming;
+            if (returnTrail)
             {
-                if (!crimsonSkin)
+                returnTrail.Clear();
+                returnTrail.sharedMaterial = visible ? barrageGlow : originalTrail;
+                if (visible)
                 {
-                    crimsonSkin = new Material(incoming);
-                    crimsonSkin.SetColor("_BaseColor",new Color(.055f,.002f,.012f));
-                    crimsonSkin.EnableKeyword("_EMISSION");
-                    crimsonSkin.SetColor("_EmissionColor",new Color(.36f,.001f,.02f));
-                    crimsonFire = new Material(crimsonSkin);
-                    crimsonFire.SetColor("_EmissionColor",new Color(3.2f,.012f,.14f));
+                    returnTrail.AddPosition(point - Vector3.right);
+                    returnTrail.AddPosition(point);
                 }
-                return crimsonSkin;
+            }
+            if (visible)
+            {
+                Puff(soot, point + Vector3.up, Vector3.zero, .4f, 1f, Color.gray);
+                Puff(tongues, point + Vector3.up, Vector3.zero, .25f, 1f, Color.red);
+            }
+            else
+            {
+                soot.Clear();
+                tongues.Clear();
             }
         }
 
@@ -60,20 +93,12 @@ namespace Soul
                 StartBlackFlame();
                 if (returnTrail)
                 {
-                    if (!originalTrail) originalTrail = returnTrail.sharedMaterial;
                     returnTrail.sharedMaterial = crimsonFire;
                     returnTrail.emitting = false;
                 }
             }
             if (barrage && returnTrail)
             {
-                if (!barrageGlow)
-                {
-                    originalTrail = returnTrail.sharedMaterial;
-                    barrageGlow = new Material(incoming);
-                    barrageGlow.EnableKeyword("_EMISSION");
-                    barrageGlow.SetColor("_EmissionColor", new Color(.16f, 1.7f, 6f));
-                }
                 returnTrail.sharedMaterial = skin.sharedMaterial = barrageGlow;
                 returnTrail.emitting = true;
             }
@@ -148,7 +173,7 @@ namespace Soul
             }
             else if (crimson && !returning)
             {
-                var body = source.player.GetComponent<CharacterController>();
+                var body = source.player.Body;
                 var closest = body.ClosestPoint(hit.point);
                 if (Vector3.Distance(hit.point,closest) <= source.boss.tuning.punishBlastRadius)
                 {
@@ -161,22 +186,24 @@ namespace Soul
             End();
         }
 
+        void BuildBlast()
+        {
+            var go = new GameObject("Crimson rupture shock ring");
+            blast = go.AddComponent<LineRenderer>();
+            blast.useWorldSpace = false;
+            blast.loop = true;
+            blast.sharedMaterial = crimsonFire;
+            blast.positionCount = 40;
+            for (int i=0; i<blast.positionCount; i++)
+            {
+                float a = 2*Mathf.PI*i/blast.positionCount;
+                blast.SetPosition(i,new Vector3(Mathf.Cos(a),Mathf.Sin(a),0));
+            }
+            blast.enabled = false;
+        }
+
         void Burst(Vector3 point)
         {
-            if (!blast)
-            {
-                var go = new GameObject("Crimson rupture shock ring");
-                blast = go.AddComponent<LineRenderer>();
-                blast.useWorldSpace = false;
-                blast.loop = true;
-                blast.sharedMaterial = crimsonFire;
-                blast.positionCount = 40;
-                for (int i=0; i<blast.positionCount; i++)
-                {
-                    float a = 2*Mathf.PI*i/blast.positionCount;
-                    blast.SetPosition(i,new Vector3(Mathf.Cos(a),Mathf.Sin(a),0));
-                }
-            }
             EmitImpact(point);
             var ground = point;
             foreach (var hit in Physics.RaycastAll(point+Vector3.up*.12f,Vector3.down,8f,~0,QueryTriggerInteraction.Ignore))
@@ -210,7 +237,7 @@ namespace Soul
             if (returnTrail)
             {
                 returnTrail.emitting = false;
-                if (crimson && originalTrail) returnTrail.sharedMaterial = originalTrail;
+                if ((crimson || barrage) && originalTrail) returnTrail.sharedMaterial = originalTrail;
             }
         }
 
@@ -218,7 +245,6 @@ namespace Soul
         {
             DisposeBlackFlame();
             if (blast) Destroy(blast.gameObject);
-            if (barrageGlow) Destroy(barrageGlow);
             if (crimsonSkin) Destroy(crimsonSkin);
             if (crimsonFire) Destroy(crimsonFire);
         }

@@ -14,10 +14,9 @@ namespace Soul
         float previousHealth, trailHealth, trailHoldUntil;
         bool healthInitialized;
         ResonanceFlask flask;
-        int shownCharges = -1;
+        string[] chargeLabels;
         Text hitCounter;
         CoreBlade blade;
-        int shown=-1;
 
         void Awake()
         {
@@ -33,6 +32,11 @@ namespace Soul
             PrepareFill(damageTrail);
             SetFill(damageTrail, 0f);
             flask = vitals.GetComponent<ResonanceFlask>();
+            if (flask)
+            {
+                chargeLabels = new string[flask.capacity + 1];
+                for (int i = 0; i < chargeLabels.Length; i++) chargeLabels[i] = "[R] x" + i;
+            }
             blade=vitals.GetComponent<CoreBlade>();
             var label=new GameObject("Melee hit count",typeof(RectTransform),typeof(Text));
             label.transform.SetParent(transform,false);
@@ -65,7 +69,36 @@ namespace Soul
                 fill.rectTransform.anchorMax = new Vector2(width, 1f);
         }
 
-        void OnEnable() => healthInitialized = false;
+        void OnEnable()
+        {
+            healthInitialized = false;
+            if (blade)
+            {
+                blade.HitCountChanged += ShowHits;
+                ShowHits(blade.LandedHits);
+            }
+            if (flask && flaskCounter)
+            {
+                flask.ChargesChanged += ShowCharges;
+                ShowCharges(flask.Charges);
+            }
+        }
+
+        void OnDisable()
+        {
+            if (blade) blade.HitCountChanged -= ShowHits;
+            if (flask) flask.ChargesChanged -= ShowCharges;
+        }
+
+        void ShowCharges(int charges)
+        {
+            flaskCounter.text = charges < chargeLabels.Length ? chargeLabels[charges] : "[R] x" + charges;
+        }
+
+        void ShowHits(int count)
+        {
+            hitCounter.text = count == 0 ? "" : count == 1 ? "1 HIT" : count + " HITS";
+        }
 
         void UpdateHealth(float fraction, float now, float deltaTime)
         {
@@ -91,17 +124,6 @@ namespace Soul
 
         void LateUpdate()
         {
-            if (flaskCounter && flask && shownCharges != flask.Charges)
-            {
-                shownCharges = flask.Charges;
-                flaskCounter.text = "[R] x" + shownCharges;
-            }
-            int count=blade ? blade.LandedHits : 0;
-            if(count!=shown)
-            {
-                shown=count;
-                hitCounter.text=count>0 ? count+(count==1 ? " HIT" : " HITS") : "";
-            }
             if (!TimeManager.GameplaySuspended)
                 UpdateHealth(Mathf.Clamp01(vitals.Health / vitals.tuning.health),
                     TimeManager.GameTime, Time.unscaledDeltaTime);

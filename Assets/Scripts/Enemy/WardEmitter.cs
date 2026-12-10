@@ -14,6 +14,10 @@ namespace Soul
         public float Poise { get; private set; }
         float nextShot, brokenUntil;
         Vector3 restScale;
+
+        [Header("Boss2")]
+        public Boss2 target;
+
         void Start()
         {
             Poise = settings.maxPoise;
@@ -23,12 +27,15 @@ namespace Soul
 
         public bool Hit(float amount, WardStrike strike = WardStrike.Slash, Vector3? point=null, Vector3? incoming=null)
         {
+            if (target) return target.ReceiveStrike(amount, strike, point, incoming);
+
             if (boss)
             {
                 if (boss.State==WardenState.Transforming || boss.State==WardenState.Defeated) return false;
                 boss.ReceiveStrike(amount,strike,point,incoming);
                 return true;
             }
+
             if (Time.time < brokenUntil) return false;
             Poise = Mathf.Max(0f, Poise - amount);
             if (Poise > 0) return true;

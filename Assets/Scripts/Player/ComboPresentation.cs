@@ -42,6 +42,18 @@ namespace Soul
             accent.sharedMaterial=white;
             accent.enabled=false;
             edge.positionCount=arc.Length;
+            rollTrails=new TrailRenderer[2];
+            for(int i=0;i<2;i++)
+            {
+                var wake = new GameObject("Dodge wake");
+                wake.transform.SetParent(pieces.Length>0 ? pieces[0] : transform,false);
+                wake.transform.localPosition=new Vector3(i==0 ? -.4f : .4f,.1f,0);
+                var trail=rollTrails[i]=wake.AddComponent<TrailRenderer>();
+                trail.sharedMaterial=i==0 ? white : impact.cyan;
+                trail.startWidth=.18f; trail.endWidth=0;
+                trail.minVertexDistance=.025f;
+                trail.emitting=false;
+            }
         }
 
         void RestoreVisuals()
@@ -61,20 +73,6 @@ namespace Soul
         {
             ResetCombo();
             rolling=true;
-            if (rollTrails==null)
-            {
-                rollTrails=new TrailRenderer[2];
-                for(int i=0;i<2;i++)
-                {
-                    var go=new GameObject("Dodge wake");
-                    go.transform.SetParent(pieces.Length>0 ? pieces[0] : transform,false);
-                    go.transform.localPosition=new Vector3(i==0 ? -.4f : .4f,.1f,0);
-                    var trail=rollTrails[i]=go.AddComponent<TrailRenderer>();
-                    trail.sharedMaterial=i==0 ? white : impact.cyan;
-                    trail.startWidth=.18f; trail.endWidth=0;
-                    trail.minVertexDistance=.025f;
-                }
-            }
             foreach(var trail in rollTrails)
             {
                 trail.time=vitals.tuning.dashTrailSeconds;

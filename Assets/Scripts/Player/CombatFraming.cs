@@ -17,6 +17,23 @@ namespace Soul
         Vector3 focus, axis, openingPosition;
         Quaternion openingRotation, shotRotation;
         Collider bossHull;
+        ThresholdWarden framedBoss;
+        CharacterController playerBody;
+        MeshRenderer[] armorParts;
+
+        void Start()
+        {
+            var blade = follow.player.GetComponent<CoreBlade>();
+            playerBody = follow.player.GetComponent<CharacterController>();
+            if (blade && blade.opponent && blade.opponent.boss) CacheHull(blade.opponent.hurtbox);
+        }
+
+        void CacheHull(Collider hull)
+        {
+            bossHull = hull;
+            framedBoss = hull.GetComponent<ThresholdWarden>();
+            armorParts = hull.GetComponentsInChildren<MeshRenderer>(true);
+        }
         readonly RaycastHit[] hits = new RaycastHit[16];
 
         void Awake()
@@ -61,11 +78,11 @@ namespace Soul
         {
             TransformShot = transformation;
             shotDuration = duration;
-            bossHull = hull;
+            if (bossHull != hull) CacheHull(hull);
             Bounds bounds = hull.bounds;
-            foreach (var part in hull.GetComponentsInChildren<MeshRenderer>())
-                if (part.enabled) bounds.Encapsulate(part.bounds);
-            var body = follow.player.GetComponent<CharacterController>();
+            foreach (var part in armorParts)
+                if (part.enabled && part.gameObject.activeInHierarchy) bounds.Encapsulate(part.bounds);
+            var body = playerBody;
             if (transformation)
             {
                 bounds.size *= expansion;
@@ -76,7 +93,7 @@ namespace Soul
             else bounds.Encapsulate(body.bounds);
             Vector3 away = Vector3.ProjectOnPlane(follow.player.position-hull.transform.position,Vector3.up).normalized;
             if (away.sqrMagnitude < .01f) away = -follow.player.forward;
-            var boss = hull.GetComponent<ThresholdWarden>();
+            var boss = framedBoss;
             if (boss && !transformation) bounds.Encapsulate(new Bounds(hull.transform.position+away*boss.tuning.recoilDistance
                 + Vector3.up*(body.bounds.center.y-hull.transform.position.y),body.bounds.size));
 

@@ -10,11 +10,20 @@ namespace Soul
         readonly AudioClip[] clips = new AudioClip[(int)CombatSound.SawScreech+1];
         AudioSource speaker;
         AudioClip turbine, powerDown, pierce, executionCharge;
+        AudioSource turbineSpeaker;
+        const float TurbineSeconds = .8f;
         const int Rate = 44100;
 
         void Awake()
         {
             speaker = GetComponent<AudioSource>();
+            turbine = Render(CombatSound.Turbine, TurbineSeconds);
+            turbineSpeaker = gameObject.AddComponent<AudioSource>();
+            turbineSpeaker.playOnAwake = false;
+            turbineSpeaker.outputAudioMixerGroup = speaker.outputAudioMixerGroup;
+            turbineSpeaker.volume = speaker.volume;
+            turbineSpeaker.spatialBlend = speaker.spatialBlend;
+            PrepareFlaskChime();
             executionCharge = Render(CombatSound.ExecutionCharge, .45f);
             pierce = Render(CombatSound.Pierce,.18f);
             powerDown = Render(CombatSound.PowerDown, .92f);
@@ -122,35 +131,57 @@ namespace Soul
 
         public void PlayTurbine(float duration)
         {
-            if (!turbine || Mathf.Abs(turbine.length-duration) > .001f)
-            {
-                if (turbine) Destroy(turbine);
-                turbine = Render(CombatSound.Turbine,duration);
-            }
-            speaker.PlayOneShot(turbine,mix.master*mix.warning);
+            turbineSpeaker.pitch = TurbineSeconds / Mathf.Max(.01f, duration);
+            turbineSpeaker.PlayOneShot(turbine, mix.master * mix.warning);
         }
 
         AudioClip flaskChime;
+        void PrepareFlaskChime()
+        {
+            float[] notes = new float[Rate * 3 / 4];
+            for (int i = 0; i < notes.Length; i++)
+            {
+                float t = (float)i / Rate;
+                float angle = 2f * Mathf.PI * 660f * t;
+                notes[i] = (.45f*Mathf.Sin(angle) + .30f*Mathf.Sin(angle*1.5f) + .1f*Mathf.Sin(angle*3f))
+                    * Mathf.Exp(-7f*t) * Mathf.Clamp01(t*100f) * Mathf.Clamp01((.75f-t)*50f);
+            }
+            flaskChime = AudioClip.Create("Resonance flask", notes.Length, 1, Rate, false);
+            flaskChime.SetData(notes, 0);
+        }
+
         public void PlayFlaskChime()
         {
-            if (!flaskChime)
-            {
-                float[] notes = new float[Rate * 3 / 4];
-                for (int i = 0; i < notes.Length; i++)
-                {
-                    float t = (float)i / Rate;
-                    float angle = 2f * Mathf.PI * 660f * t;
-                    notes[i] = (.45f*Mathf.Sin(angle) + .30f*Mathf.Sin(angle*1.5f) + .1f*Mathf.Sin(angle*3f))
-                        * Mathf.Exp(-7f*t) * Mathf.Clamp01(t*100f) * Mathf.Clamp01((.75f-t)*50f);
-                }
-                flaskChime = AudioClip.Create("Resonance flask", notes.Length, 1, Rate, false);
-                flaskChime.SetData(notes, 0);
-            }
             speaker.PlayOneShot(flaskChime, mix.master);
         }
 
         AudioSource wind;
         AudioClip windLoop;
+
+        public void PrepareWind()
+        {
+            if (wind) return;
+            const int rate = 16000, seconds = 8;
+            var samples = new float[rate * seconds];
+            var random = new System.Random(581);
+            float low = 0f;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                float t = (float)i / rate;
+                float phase = 2f * Mathf.PI * t;
+                low = Mathf.Lerp(low, (float)random.NextDouble()*2f-1f, .026f);
+                float gust = .55f - .4f*Mathf.Cos(phase / seconds);
+                float seam = Mathf.Clamp01(Mathf.Min(t, seconds-t) * 8f);
+                samples[i] = low*gust*seam + .09f*Mathf.Sin(phase*55f) + .04f*Mathf.Sin(phase*82.5f);
+            }
+            windLoop = AudioClip.Create("Fortress wind", samples.Length, 1, rate, false);
+            windLoop.SetData(samples, 0);
+            wind = gameObject.AddComponent<AudioSource>();
+            wind.playOnAwake = false;
+            wind.loop = true;
+            wind.clip = windLoop;
+            wind.volume = .30f * mix.master;
+        }
 
         public void SetExploring(bool exploring)
         {
@@ -159,29 +190,7 @@ namespace Soul
                 if (wind) wind.Stop();
                 return;
             }
-            if (!wind)
-            {
-                const int rate = 16000, seconds = 8;
-                var samples = new float[rate * seconds];
-                var random = new System.Random(581);
-                float low = 0f;
-                for (int i = 0; i < samples.Length; i++)
-                {
-                    float t = (float)i / rate;
-                    float phase = 2f * Mathf.PI * t;
-                    low = Mathf.Lerp(low, (float)random.NextDouble()*2f-1f, .026f);
-                    float gust = .55f - .4f*Mathf.Cos(phase / seconds);
-                    float seam = Mathf.Clamp01(Mathf.Min(t, seconds-t) * 8f);
-                    samples[i] = low*gust*seam + .09f*Mathf.Sin(phase*55f) + .04f*Mathf.Sin(phase*82.5f);
-                }
-                windLoop = AudioClip.Create("Fortress wind", samples.Length, 1, rate, false);
-                windLoop.SetData(samples, 0);
-                wind = gameObject.AddComponent<AudioSource>();
-                wind.playOnAwake = false;
-                wind.loop = true;
-                wind.clip = windLoop;
-                wind.volume = .30f * mix.master;
-            }
+            PrepareWind();
             if (!wind.isPlaying) wind.Play();
         }
 

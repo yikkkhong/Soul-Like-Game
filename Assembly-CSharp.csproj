@@ -69,6 +69,7 @@
     <Compile Include="Assets\Scripts\Core\TimeSettings.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenSettings.cs" />
     <Compile Include="Assets\Scripts\Player\ResonanceFlask.cs" />
+    <Compile Include="Assets\Scripts\UI\all can use\BossHud.cs" />
     <Compile Include="Assets\Scripts\Player\CombatFraming.cs" />
     <Compile Include="Assets\Scripts\Combat\ResonanceCube.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenHitReaction.cs" />
@@ -82,13 +83,16 @@
     <Compile Include="Assets\Scripts\Player\PlayerHitReaction.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenOverdrive.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenCollapse.cs" />
+    <Compile Include="Assets\Scripts\Enemy2\Boss2\Boss2Rig.cs" />
     <Compile Include="Assets\Scripts\Enemy\CrimsonSphere.cs" />
     <Compile Include="Assets\Scripts\Player\CoreTuning.cs" />
+    <Compile Include="Assets\Scripts\Enemy2\Boss2\Boss2Hud.cs" />
     <Compile Include="Assets\Scripts\UI\CoreHud.cs" />
     <Compile Include="Assets\Scripts\UI\MenuButtonHover.cs" />
     <Compile Include="Assets\Scripts\Core\BossAudioController.cs" />
     <Compile Include="Assets\Scripts\Player\CoreTelekinesis.cs" />
     <Compile Include="Assets\Scripts\Player\CoreMotor.cs" />
+    <Compile Include="Assets\Scripts\Enemy2\Boss2\Boss2.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenMechanism.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardEmitter.cs" />
     <Compile Include="Assets\Scripts\Combat\CoreExecution.cs" />
@@ -102,6 +106,7 @@
     <Compile Include="Assets\Scripts\Enemy\GearConstruct.cs" />
     <Compile Include="Assets\Scripts\Combat\ResonanceSettings.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardBolt.cs" />
+    <Compile Include="Assets\Scripts\Enemy2\Boss2\Boss2Settings.cs" />
     <Compile Include="Assets\Scripts\UI\WardenHud.cs" />
     <Compile Include="Assets\Scripts\Core\WatcherCore.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenSpecialAttacks.cs" />

@@ -9,7 +9,12 @@ namespace Soul
         public ResonanceCube[] debris;
         public event System.Action PullStarted;
         CoreVitals vitals;
-        void Awake() => vitals = GetComponent<CoreVitals>();
+        CharacterController body;
+        void Awake()
+        {
+            vitals = GetComponent<CoreVitals>();
+            body = GetComponent<CharacterController>();
+        }
         ResonanceCube held;
         public bool Holding => held;
         Vector3 slot;
@@ -48,7 +53,7 @@ namespace Soul
             if (candidate && vitals.SpendStamina(vitals.tuning.liftCost))
             {
                 held = candidate;
-                held.Lift(GetComponent<CharacterController>());
+                held.Lift(body);
                 PullStarted?.Invoke();
                 if (impact.synth) impact.synth.Play(CombatSound.Pull);
             }

@@ -17,8 +17,10 @@ namespace Soul
         float parryUntil = -1f, nextGuard;
         bool guarding, perfect;
         CharacterController body;
+        public CharacterController Body => body;
         Quaternion sweep;
         int swing;
+        public event System.Action<int> HitCountChanged;
         public int LandedHits { get; private set; }
         float comboTime, swingStart, duration, readyAt, chainDeadline, bufferUntil = -1f;
         bool active, contacted;
@@ -45,7 +47,12 @@ namespace Soul
 
         void ResetCombo()
         {
-            swing = LandedHits = 0;
+            swing = 0;
+            if (LandedHits != 0)
+            {
+                LandedHits = 0;
+                HitCountChanged?.Invoke(0);
+            }
             readyAt = comboTime;
             bufferUntil = -1;
             active = false;
@@ -157,6 +164,7 @@ namespace Soul
                 slam ? WardStrike.HeavySlash : WardStrike.Slash,point,delta.normalized)) return false;
             contacted=true;
             LandedHits++;
+            HitCountChanged?.Invoke(LandedHits);
             if (!gear && LandedHits%3==0 && opponent.drops) opponent.drops.Scatter();
             impact.BladeContact(point,slam);
             return true;

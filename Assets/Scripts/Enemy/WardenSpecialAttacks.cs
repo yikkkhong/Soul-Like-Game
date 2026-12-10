@@ -23,9 +23,24 @@ namespace Soul
             return false;
         }
         ResonanceFlask flask;
-        void OnEnable()
+        void PrepareSpecialAttacks()
         {
             flask = ward.player.GetComponent<ResonanceFlask>();
+            for (int i = 0; i < rails.Length; i++)
+            {
+                var part = outerRing.GetChild(i * outerRing.childCount / rails.Length);
+                rails[i] = new RailBlade { part = part, face = part.GetComponentInChildren<MeshRenderer>() };
+            }
+            var go=new GameObject("Armor charging circuit");
+            go.transform.SetParent(transform,false);
+            circuit=go.AddComponent<LineRenderer>();
+            circuit.loop=true; circuit.useWorldSpace=true; circuit.sharedMaterial=exposedGold;
+            circuit.positionCount=16;
+            circuit.enabled = false;
+        }
+
+        void OnEnable()
+        {
             if (flask) flask.Drank += ReadFlask;
             ward.player.shield.PullStarted += ReadOpening;
             ward.player.motor.DodgeFinished += ReadOpening;
@@ -67,15 +82,13 @@ namespace Soul
             if(PhaseTwo) attacksSinceSaw++;
             State=lastAttack=WardenState.RailCue;
             timer=cueLength=tuning.railTell;
-            railTarget=ward.player.GetComponent<CharacterController>();
+            railTarget=ward.player.Body;
             Vector3 aim=PlayerCenter-transform.position;
             var frame=Quaternion.LookRotation(aim.sqrMagnitude>.001f ? aim : -mechanism.housing.forward);
             for(int i=0;i<rails.Length;i++)
             {
-                var r=rails[i] ?? (rails[i]=new RailBlade());
-                r.part=outerRing.GetChild(i*outerRing.childCount/rails.Length);
+                var r=rails[i];
                 r.local=r.part.localPosition; r.rotation=r.part.localRotation; r.scale=r.part.localScale;
-                r.face=r.part.GetComponentInChildren<MeshRenderer>();
                 r.skin=r.face.sharedMaterial; r.face.sharedMaterial=exposedGold;
                 r.start=r.part.position;
                 float angle=i*Mathf.PI*.5f;
@@ -91,14 +104,6 @@ namespace Soul
                 }
                 r.direction=Quaternion.LookRotation(heading)*Quaternion.Euler(0,-90,0);
                 r.contact=r.fired=false;
-            }
-            if(!circuit)
-            {
-                var go=new GameObject("Armor charging circuit");
-                go.transform.SetParent(transform,false);
-                circuit=go.AddComponent<LineRenderer>();
-                circuit.loop=true; circuit.useWorldSpace=true; circuit.sharedMaterial=exposedGold;
-                circuit.positionCount=16;
             }
             circuit.enabled=deployed=true;
             core.sharedMaterial=exposedGold;
