@@ -13,6 +13,10 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         ProbeA2Windup,
         ProbeA2Slash,
         ProbeA2Recover,
+        HeavyWindup,
+        HeavySlash,
+        HeavyImpact,
+        HeavyRecover,
         Defeated
     }
 
@@ -27,22 +31,45 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
 
     [Header("Probe")]
     public float probeRange = 3.8f;
-    public float probeArc = 120f;
-    public float probeWindup = 0.30f;
-    public float probeActive = 0.10f;
-    public float probeRecover = 0.30f;
+    public float probeWindup = 0.55f;
+    public float probeActive = 0.14f;
+    public float probeRecover = 0.38f;
     public float probeDamage = 12f;
-    public float probeCooldown = 0.6f;
+    public float probeCooldown = 0.7f;
 
     [Header("Probe A2")]
-    public float probeA2Windup = 0.18f;
-    public float probeA2Active = 0.10f;
-    public float probeA2Recover = 0.45f;
+    public float probeA2Windup = 0.30f;
+    public float probeA2Active = 0.14f;
+    public float probeA2Recover = 0.55f;
     public float probeA2Damage = 14f;
     public float probeA2Cooldown = 0.9f;
     [Range(0f, 1f)] public float probeA2Trigger = 0.5f;
 
+    [Header("Feel")]
+    [Range(0f, 1f)] public float hitWindowStart = 0.35f;
+    [Range(0f, 1f)] public float hitWindowEnd = 0.8f;
+    [Min(0.1f)] public float bladeHitRadius = 0.85f;
+    public float probeHitstop = 0.07f;
+    public float probeA2Hitstop = 0.09f;
+
+    [Header("Heavy")]
+    public float heavyRange = 6.5f;
+    public float heavyWindup = 1.15f;
+    public float heavyActive = 0.20f;
+    public float heavyImpact = 0.35f;
+    public float heavyRecover = 0.85f;
+    public float heavyDamage = 26f;
+    public float heavyHitstop = 0.11f;
+    public float heavyCooldown = 1.8f;
+    public float heavyLunge = 1.5f;
+    public float heavyShockDamage = 16f;
+    public float heavyShockSpeed = 12f;
+    public float heavyShockReach = 5.6f;
+    public Boss2Shockwave shockwave;
+
     bool a2Triggered;
+    bool bladeHit;
+    Vector3 heavyFrom, heavyTo;
 
 
     public float Health => health;
@@ -56,6 +83,7 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
     State state;
     float stateStart;
     float nextProbe;
+    float held;
     bool hitDone;
     CoreBlade blade;
     CoreVitals vitals;
@@ -70,6 +98,9 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
             vitals = player.GetComponent<CoreVitals>();
         }
 
+        if (rig && blade && blade.impact)
+            rig.SetTrailMaterial(blade.impact.cyan);
+
         nextProbe = TimeManager.GameTime + 1f;
     }
 
@@ -79,18 +110,33 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         if (Defeated || !player || !blade || !vitals) return;
         if (vitals.Health <= 0f) return;
 
-        FacePlayer();
+        // Hitstop advances unscaled game time; hold the animation with it so the
+        // boss freezes on the frame of impact instead of sliding through it.
+        if (blade.impact && blade.impact.clock && blade.impact.clock.HitStopped)
+            held += Time.unscaledDeltaTime;
 
-        float t = TimeManager.GameTime - stateStart;
+        float now = TimeManager.GameTime - held;
+        FacePlayer();
+        if (rig) rig.Drift(now);
+
+        float t = now - stateStart;
 
         switch (state)
         {
             case State.Idle:
-                if (rig) rig.Idle(TimeManager.GameTime);
-                if (TimeManager.GameTime >= nextProbe && FlatDistance() <= probeRange)
+                if (rig) rig.Idle(now);
+                if (TimeManager.GameTime >= nextProbe)
                 {
-                    a2Triggered = false;
-                    Enter(State.ProbeWindup);
+                    float dist = FlatDistance();
+                    if (dist <= probeRange)
+                    {
+                        a2Triggered = false;
+                        Enter(State.ProbeWindup);
+                    }
+                    else if (dist <= heavyRange)
+                    {
+                        Enter(State.HeavyWindup);
+                    }
                 }
                 break;
 
@@ -105,11 +151,10 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
 
             case State.ProbeSlash:
                 if (rig) rig.Slash(Mathf.Clamp01(t / probeActive));
-                if (!hitDone && t >= probeActive * 0.5f)
-                {
-                    TryProbeHit(probeDamage);
+                float p1 = t / probeActive;
+                if (!hitDone && p1 >= hitWindowStart && p1 <= hitWindowEnd &&
+                    TryProbeHit(probeDamage, probeHitstop))
                     hitDone = true;
-                }
                 if (t >= probeActive) Enter(State.ProbeRecover);
                 break;
 
@@ -141,11 +186,10 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
 
             case State.ProbeA2Slash:
                 if (rig) rig.A2Slash(Mathf.Clamp01(t / probeA2Active));
-                if (!hitDone && t >= probeA2Active * 0.5f)
-                {
-                    TryProbeHit(probeA2Damage);
+                float p2 = t / probeA2Active;
+                if (!hitDone && p2 >= hitWindowStart && p2 <= hitWindowEnd &&
+                    TryProbeHit(probeA2Damage, probeA2Hitstop))
                     hitDone = true;
-                }
                 if (t >= probeA2Active) Enter(State.ProbeA2Recover);
                 break;
 
@@ -157,20 +201,92 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
                     Enter(State.Idle);
                 }
                 break;
+
+            case State.HeavyWindup:
+                if (rig) rig.HeavyWindup(Mathf.Clamp01(t / heavyWindup));
+                if (shockwave) shockwave.Charge(transform.position, Mathf.Clamp01(t / heavyWindup));
+                if (t >= heavyWindup)
+                {
+                    hitDone = false;
+                    bladeHit = false;
+                    heavyFrom = transform.position;
+                    Vector3 fwd = transform.forward;
+                    fwd.y = 0f;
+                    heavyTo = heavyFrom + fwd.normalized * heavyLunge;
+                    Enter(State.HeavySlash);
+                }
+                break;
+
+            case State.HeavySlash:
+                float h = Mathf.Clamp01(t / heavyActive);
+                if (rig) rig.HeavySlash(h);
+                transform.position = Vector3.Lerp(heavyFrom, heavyTo, Mathf.SmoothStep(0f, 1f, h));
+                if (!hitDone && h >= 0.5f && h <= 0.95f &&
+                    TryBladeHit(heavyDamage, heavyHitstop, bladeHitRadius * 1.3f))
+                {
+                    hitDone = true;
+                    bladeHit = true;
+                }
+                if (t >= heavyActive) Enter(State.HeavyImpact);
+                break;
+
+            case State.HeavyImpact:
+                if (rig) rig.HeavyImpact(Mathf.Clamp01(t / heavyImpact));
+                if (t >= heavyImpact) Enter(State.HeavyRecover);
+                break;
+
+            case State.HeavyRecover:
+                if (rig) rig.HeavyRecover(Mathf.Clamp01(t / heavyRecover));
+                if (t >= heavyRecover)
+                {
+                    nextProbe = TimeManager.GameTime + heavyCooldown;
+                    Enter(State.Idle);
+                }
+                break;
         }
     }
 
     void Enter(State next)
     {
         state = next;
-        stateStart = TimeManager.GameTime;
+        stateStart = TimeManager.GameTime - held;
 
         if (rig)
             rig.Capture();
+
+        if (next == State.ProbeSlash || next == State.ProbeA2Slash || next == State.HeavySlash)
+        {
+            if (rig) rig.TrailOn();
+            if (blade.impact && blade.impact.synth)
+                blade.impact.synth.Play(CombatSound.Swing);
+        }
+        else if (rig)
+        {
+            rig.TrailOff();
+        }
+
+        if (next == State.HeavyWindup && blade.impact && blade.impact.synth)
+            blade.impact.synth.Play(CombatSound.Warning);
+
+        if (next == State.Defeated && shockwave)
+            shockwave.Cancel();
+
+        if (next == State.HeavyImpact)
+        {
+            Vector3 tip = rig ? rig.BladeTip : transform.position;
+            tip.y = 0.06f;
+            if (shockwave) shockwave.Release(tip, !bladeHit);
+            if (blade.impact)
+            {
+                if (blade.impact.synth) blade.impact.synth.Play(CombatSound.Boom);
+                blade.impact.Strike(tip, false);
+                GroundBurst(tip, 18);
+            }
+        }
     }
 
     float FaceRate => state == State.Idle ? 8f :
-        (state == State.ProbeSlash || state == State.ProbeA2Slash) ? 0f : 3f;
+        (state == State.ProbeSlash || state == State.ProbeA2Slash || state == State.HeavySlash) ? 0f : 3f;
 
     void FacePlayer()
     {
@@ -210,6 +326,14 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         if (strike == WardStrike.Slash || strike == WardStrike.HeavySlash)
             damage *= blade.impact.settings.meleeDamageMultiplier;
 
+        if (rig)
+        {
+            Vector3 origin = player ? player.position + Vector3.up : transform.position;
+            Vector3 surface = point ?? (transform.position + Vector3.up);
+            Vector3 direction = incoming ?? (transform.position - origin);
+            rig.Hurt(surface, direction);
+        }
+
         health = Mathf.Max(0f, health - damage);
         Damaged?.Invoke(damage);
 
@@ -222,15 +346,44 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         return true;
     }
 
-    void TryProbeHit(float damage)
+    bool TryProbeHit(float damage, float hitstop) =>
+        TryBladeHit(damage, hitstop, bladeHitRadius);
+
+    bool TryBladeHit(float damage, float hitstop, float radius)
     {
-        Vector3 flat = player.position - transform.position;
-        flat.y = 0f;
+        if (!player) return false;
 
-        if (flat.magnitude > probeRange) return;
-        if (Vector3.Angle(transform.forward, flat) > probeArc * 0.5f) return;
+        // The blade is the hitbox: the strike lands when the steel crosses the player.
+        Vector3 center = player.position + Vector3.up * 1f;
+        if (!rig || rig.BladeDistance(center) > radius) return false;
 
-        Vector3 point = player.position + Vector3.up * 1f;
-        blade.Receive(point, damage, transform.position, true);
+        Vector3 point = center;
+        if (blade.Receive(point, damage, transform.position, true) != GuardResult.Hit) return false;
+
+        if (blade.impact && blade.impact.clock)
+            blade.impact.clock.ContactPause(hitstop);
+
+        GroundBurst(point, 5);
+        return true;
+    }
+
+    void GroundBurst(Vector3 point, int count)
+    {
+        var impact = blade ? blade.impact : null;
+        if (!impact || !impact.shards) return;
+
+        var tuning = impact.settings;
+        for (int i = 0; i < count; i++)
+        {
+            var spark = new ParticleSystem.EmitParams
+            {
+                position = point,
+                velocity = (Vector3.up * 0.7f + UnityEngine.Random.insideUnitSphere).normalized *
+                    (tuning.fragmentSpeed * UnityEngine.Random.Range(0.8f, 1.6f)),
+                startSize = tuning.fragmentSize * 0.7f,
+                startLifetime = tuning.fragmentLifetime * 0.8f
+            };
+            impact.shards.Emit(spark, 1);
+        }
     }
 }

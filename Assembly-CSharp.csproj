@@ -108,6 +108,7 @@
     <Compile Include="Assets\Scripts\Enemy\WardBolt.cs" />
     <Compile Include="Assets\Scripts\Enemy2\Boss2\Boss2Settings.cs" />
     <Compile Include="Assets\Scripts\UI\WardenHud.cs" />
+    <Compile Include="Assets\Scripts\Enemy2\Boss2\Boss2Shockwave.cs" />
     <Compile Include="Assets\Scripts\Core\WatcherCore.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenSpecialAttacks.cs" />
     <Compile Include="Assets\Scripts\Player\CombatCameraSettings.cs" />
