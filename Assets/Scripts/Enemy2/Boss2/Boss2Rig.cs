@@ -18,9 +18,8 @@ public class Boss2Rig : MonoBehaviour
     public Transform elbowL, elbowR;
     public Transform handL, handR;
 
-    [Header("Legs (built at runtime)")]
-    public float hipY = -0.05f;
-    public float legThickness = 0.22f;
+    [Header("Legs")]
+    public Transform thighL, thighR, shinL, shinR, footL, footR;
 
     struct Pose
     {
@@ -37,7 +36,6 @@ public class Boss2Rig : MonoBehaviour
     Quaternion shoulderLRest, shoulderRRest;
     Quaternion armLRest, armRRest, elbowLRest, elbowRRest, handLRest;
     Quaternion thighLRest, thighRRest, shinLRest, shinRRest, footLRest, footRRest;
-    Transform hipL, hipR, thighL, thighR, kneeL, kneeR, shinL, shinR, footL, footR;
     Transform gripPoint, tipPoint;
     TrailRenderer trail;
     Vector3 bladeRest;
@@ -78,6 +76,16 @@ public class Boss2Rig : MonoBehaviour
         }
         if (shoulderR && !sword) sword = shoulderR.Find("Arm R/Pivot Elbow R/Pivot Hand R/Sword");
 
+        if (body)
+        {
+            if (!thighL) thighL = body.Find("Hip L/Thigh L");
+            if (!thighR) thighR = body.Find("Hip R/Thigh R");
+            if (!shinL && thighL) shinL = thighL.Find("Knee L/Shin L");
+            if (!shinR && thighR) shinR = thighR.Find("Knee R/Shin R");
+            if (!footL && shinL) footL = shinL.Find("Foot L");
+            if (!footR && shinR) footR = shinR.Find("Foot R");
+        }
+
         if (body) { bodyRestPos = body.localPosition; bodyRest = body.localRotation; }
         if (torso) torsoRest = torso.localRotation;
         if (head) headRest = head.localRotation;
@@ -90,6 +98,12 @@ public class Boss2Rig : MonoBehaviour
         if (elbowL) elbowLRest = elbowL.localRotation;
         if (elbowR) elbowRRest = elbowR.localRotation;
         if (handL) handLRest = handL.localRotation;
+        if (thighL) thighLRest = thighL.localRotation;
+        if (thighR) thighRRest = thighR.localRotation;
+        if (shinL) shinLRest = shinL.localRotation;
+        if (shinR) shinRRest = shinR.localRotation;
+        if (footL) footLRest = footL.localRotation;
+        if (footR) footRRest = footR.localRotation;
 
         if (sword && body)
         {
@@ -111,162 +125,22 @@ public class Boss2Rig : MonoBehaviour
         applied = StancePose();
         fromPose = applied;
 
-        RefitProportions();
-        BuildLegs();
         BuildTrail();
     }
 
-    // Pulls the silhouette toward a tall, narrow-waisted knight: hides the old
-    // floor-length skirt blocks, slims the waist, lifts the head off the chest
-    // and stretches the arms so the L-shaped elbows clear the torso.
-    void RefitProportions()
-    {
-        // 1. Remove the old lower-body skirt/robe blocks sitting between the legs.
-        if (skirt)
-            for (int i = 0; i < skirt.childCount; i++)
-                skirt.GetChild(i).gameObject.SetActive(false);
-
-        // 2. Narrow waist + belt against the broad chest = inverted triangle.
-        if (torso)
-        {
-            var waist = torso.Find("Waist");
-            if (waist) waist.localScale = new Vector3(waist.localScale.x * 0.72f, waist.localScale.y, waist.localScale.z * 0.74f);
-            var belt = torso.Find("Belt");
-            if (belt) belt.localScale = new Vector3(belt.localScale.x * 0.80f, belt.localScale.y, belt.localScale.z * 0.78f);
-            var neck = torso.Find("Neck");
-            if (neck) neck.localScale = new Vector3(neck.localScale.x, neck.localScale.y * 2.2f, neck.localScale.z);
-        }
-
-        // 3. Lift and shrink the head a touch; keep the halo at its old size.
-        if (head)
-        {
-            head.localPosition += new Vector3(0f, 0.06f, 0f);
-            head.localScale *= 0.9f;
-            if (halo) halo.localScale *= 1.111f;
-        }
-
-        // 4. Push the shoulders out so folded elbows read outside the body line.
-        if (shoulderR) shoulderR.localPosition += new Vector3(0.06f, 0f, 0f);
-        if (shoulderL) shoulderL.localPosition += new Vector3(-0.06f, 0f, 0f);
-
-        LongArm(armL, elbowL, handL);
-        LongArm(armR, elbowR, handR);
-    }
-
-    static void LongArm(Transform arm, Transform elbow, Transform hand)
-    {
-        if (arm)
-        {
-            var upper = arm.Find("Upper arm");
-            if (upper)
-            {
-                var s = upper.localScale;
-                upper.localScale = new Vector3(s.x * 0.80f, s.y * 1.30f, s.z * 0.80f);
-                var p = upper.localPosition;
-                upper.localPosition = new Vector3(p.x * 1.05f, p.y + 0.05f, p.z);
-            }
-        }
-        if (elbow)
-        {
-            var p = elbow.localPosition;
-            elbow.localPosition = new Vector3(p.x + Mathf.Sign(p.x) * 0.05f, p.y - 0.05f, p.z);
-            var joint = elbow.Find("Elbow");
-            if (joint)
-            {
-                var s = joint.localScale;
-                joint.localScale = new Vector3(s.x * 1.15f, s.y * 0.95f, s.z * 1.05f);
-            }
-        }
-        if (hand)
-        {
-            var gauntlet = hand.Find("Gauntlet");
-            if (gauntlet)
-            {
-                var s = gauntlet.localScale;
-                gauntlet.localScale = new Vector3(s.x * 0.82f, s.y * 1.32f, s.z * 0.82f);
-            }
-        }
-    }
-
-    // Two low-poly legs (thigh + shin + foot) so the boss reads as standing on
-    // the floor instead of floating. The feet are placed by raycasting down to
-    // the walkable surface; no colliders are added to the legs.
-    void BuildLegs()
-    {
-        if (!body) return;
-
-        Material mat = null;
-        if (torso) { var r = torso.GetComponentInChildren<MeshRenderer>(); if (r) mat = r.sharedMaterial; }
-        if (!mat && body) { var r = body.GetComponentInChildren<MeshRenderer>(); if (r) mat = r.sharedMaterial; }
-
-        float ground = -1.55f; // fallback distance below the body pivot
-        var origin = body.position;
-        float best = float.NegativeInfinity;
-        foreach (var h in Physics.RaycastAll(origin, Vector3.down, 6f))
-        {
-            var t = h.collider.transform;
-            if (t == transform || t.IsChildOf(transform)) continue;
-            if (h.point.y > best) best = h.point.y;
-        }
-        if (best > float.NegativeInfinity) ground = best - origin.y;
-
-        float legLen = Mathf.Abs(ground - hipY);
-        float thighLen = legLen * 0.5f;
-        float shinLen = legLen * 0.5f;
-
-        hipL = MakeLegPivot("Hip L", body, new Vector3(-0.30f, hipY, 0f));
-        hipR = MakeLegPivot("Hip R", body, new Vector3(0.30f, hipY, 0f));
-
-        thighL = MakeLegPivot("Thigh L", hipL);
-        kneeL = MakeLegPivot("Knee L", thighL, new Vector3(0f, -thighLen, 0f));
-        shinL = MakeLegPivot("Shin L", kneeL);
-        footL = MakeLegPivot("Foot L", shinL, new Vector3(0f, -shinLen, 0f));
-        MakeLegMesh("Thigh L mesh", thighL, new Vector3(0f, -thighLen * 0.5f, 0f), new Vector3(legThickness, thighLen, legThickness), mat);
-        MakeLegMesh("Shin L mesh", shinL, new Vector3(0f, -shinLen * 0.5f, 0f), new Vector3(legThickness, shinLen, legThickness), mat);
-        MakeLegMesh("Foot L mesh", footL, new Vector3(0f, legThickness * 0.4f, 0.14f), new Vector3(legThickness * 1.15f, legThickness * 0.55f, 0.34f), mat);
-
-        thighR = MakeLegPivot("Thigh R", hipR);
-        kneeR = MakeLegPivot("Knee R", thighR, new Vector3(0f, -thighLen, 0f));
-        shinR = MakeLegPivot("Shin R", kneeR);
-        footR = MakeLegPivot("Foot R", shinR, new Vector3(0f, -shinLen, 0f));
-        MakeLegMesh("Thigh R mesh", thighR, new Vector3(0f, -thighLen * 0.5f, 0f), new Vector3(legThickness, thighLen, legThickness), mat);
-        MakeLegMesh("Shin R mesh", shinR, new Vector3(0f, -shinLen * 0.5f, 0f), new Vector3(legThickness, shinLen, legThickness), mat);
-        MakeLegMesh("Foot R mesh", footR, new Vector3(0f, legThickness * 0.4f, 0.14f), new Vector3(legThickness * 1.15f, legThickness * 0.55f, 0.34f), mat);
-
-        thighLRest = thighL.localRotation;
-        thighRRest = thighR.localRotation;
-        shinLRest = shinL.localRotation;
-        shinRRest = shinR.localRotation;
-        footLRest = footL.localRotation;
-        footRRest = footR.localRotation;
-    }
-
-    static Transform MakeLegPivot(string name, Transform parent, Vector3? localPos = null)
-    {
-        var t = new GameObject(name).transform;
-        t.SetParent(parent, false);
-        if (localPos.HasValue) t.localPosition = localPos.Value;
-        return t;
-    }
-
-    static void MakeLegMesh(string name, Transform parent, Vector3 localPos, Vector3 localScale, Material mat)
-    {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        go.name = name;
-        var col = go.GetComponent<Collider>();
-        if (col) DestroyImmediate(col);
-        var t = go.transform;
-        t.SetParent(parent, false);
-        t.localPosition = localPos;
-        t.localScale = localScale;
-        var mr = go.GetComponent<MeshRenderer>();
-        if (mr && mat) mr.sharedMaterial = mat;
-    }
-
     // A short ribbon on the tip sells the arc even when the camera is behind the player.
+    // In Boss Lab the TrailRenderer is authored in the scene on "Blade tip"; reuse it
+    // (and keep its authored material/widths) instead of building a second one.
     void BuildTrail()
     {
         if (!tipPoint) return;
+        var existing = tipPoint.GetComponent<TrailRenderer>();
+        if (existing)
+        {
+            trail = existing;
+            trail.emitting = false;
+            return;
+        }
         var go = new GameObject("Blade trail");
         go.transform.SetParent(tipPoint, false);
         trail = go.AddComponent<TrailRenderer>();
@@ -327,9 +201,8 @@ public class Boss2Rig : MonoBehaviour
         float breath = Mathf.Sin(time * 2.6f);
         float sway = Mathf.Sin(time * 1.15f + 1.1f);
 
-        p.bodyOffset.y += breath * 0.05f;
-        p.body.x += breath * 2.7f;
-        p.body.z += sway * 2.4f;
+        // Chest, head, shoulders and blade carry the breathing. The lower body
+        // stays put so both sabatons remain planted on the scaled stance.
         p.torso.x += breath * 3.3f;
         p.torso.y += sway * 3.0f;
         p.head.x -= breath * 2.4f;
@@ -341,10 +214,6 @@ public class Boss2Rig : MonoBehaviour
         p.armL.x += breath * 3.5f;
         p.armR.x += breath * 2.5f;
         p.blade += new Vector3(0f, breath * 0.035f, sway * 0.030f);
-
-        // Knees absorb the chest rise/sink so the feet stay planted.
-        p.shinL.x += breath * 4f;
-        p.shinR.x -= breath * 4f;
 
         Apply(applied, p, 1f - Mathf.Exp(-4f * Time.deltaTime));
     }
@@ -416,7 +285,8 @@ public class Boss2Rig : MonoBehaviour
     public void HeavyImpact(float t)
     {
         Pose p = HeavySlamPose();
-        p.bodyOffset.y -= 0.09f;
+        // The slam pose is already solved to sit on the floor; sinking the body
+        // further would push both the sabatons and the blade through it.
         p.body.x += 4f;
         p.torso.x += 3f;
         p.skirt.x += 4f;
@@ -472,11 +342,15 @@ public class Boss2Rig : MonoBehaviour
     Pose StancePose()
     {
         Pose p = RestPose();
-        p.bodyOffset = new Vector3(0f, -0.09f, 0.02f);
-        p.body = new Vector3(10f, 14f, 8f);
+        // Feet planted at the scaled height: body rolled level, back leg
+        // straightened, and raised so both sabatons sit on the floor line.
+        p.bodyOffset = new Vector3(0f, -0.034f, 0.02f);
+        p.body = new Vector3(10f, 14f, 0f);
         p.torso = new Vector3(12f, 16f, 6f);
         p.head = new Vector3(-12f, -20f, -4f);
         p.skirt = new Vector3(6f, 0f, 0f);
+        p.thighR = new Vector3(10f, 0f, 0f);
+        p.shinR = new Vector3(-20f, 0f, 0f);
         p.shoulderR = new Vector3(-8f, 0f, 10f);
         p.shoulderL = new Vector3(3f, 0f, -8f);
         p.armR = new Vector3(-34f, 0f, 16f);
@@ -484,7 +358,9 @@ public class Boss2Rig : MonoBehaviour
         p.armL = new Vector3(26f, 0f, -30f);
         p.elbowL = new Vector3(92f, 0f, 0f);
         p.handL = new Vector3(-12f, 0f, 0f);
-        p.blade = new Vector3(0.34f, -0.72f, 0.61f).normalized;
+        // The extended greatsword now reaches the floor at this angle; hold it
+        // low but clear so the tip does not pierce the ground.
+        p.blade = new Vector3(0.34f, -0.34f, 0.61f).normalized;
         return p;
     }
 
@@ -548,7 +424,9 @@ public class Boss2Rig : MonoBehaviour
         p.elbowR = new Vector3(14f, 0f, 0f);
         p.armL = new Vector3(-30f, 0f, -38f);
         p.elbowL = new Vector3(10f, 0f, 0f);
-        p.blade = new Vector3(0.06f, -0.50f, 0.86f).normalized;
+        // Level the cut so the steel crosses a small target at the reach the
+        // enlarged boss actually engages from (see TuneBlade tuning).
+        p.blade = new Vector3(0.20f, 0.26f, 0.945f).normalized;
         return p;
     }
 
@@ -610,7 +488,7 @@ public class Boss2Rig : MonoBehaviour
         p.elbowR = new Vector3(12f, 0f, 0f);
         p.armL = new Vector3(-26f, 0f, -44f);
         p.elbowL = new Vector3(16f, 0f, 0f);
-        p.blade = new Vector3(0.16f, 0.60f, 0.78f).normalized;
+        p.blade = new Vector3(0.15f, 0.10f, 0.98f).normalized;
         return p;
     }
 
@@ -652,11 +530,15 @@ public class Boss2Rig : MonoBehaviour
         p.armL = new Vector3(6f, 0f, -40f);
         p.elbowL = new Vector3(24f, 0f, 0f);
         p.handL = new Vector3(-14f, 0f, 0f);
-        p.blade = new Vector3(0f, -0.66f, 0.75f).normalized;
-        p.thighL = new Vector3(-55f, 0f, 0f);
-        p.shinL = new Vector3(34f, 0f, 0f);
-        p.thighR = new Vector3(52f, 0f, 0f);
-        p.shinR = new Vector3(-20f, 0f, 0f);
+        // Scaled slam: the blade is nearly level in body space, which the 28-degree
+        // body pitch turns into a ~36-degree chop whose tip mesh just touches the
+        // floor instead of sinking a metre through it.
+        p.blade = new Vector3(0f, -0.11f, 0.75f).normalized;
+        // Deep lunge solved so both sabatons stay planted at the slam height.
+        p.thighL = new Vector3(-75f, 0f, 0f);
+        p.shinL = new Vector3(55f, 0f, 0f);
+        p.thighR = new Vector3(10f, 0f, 0f);
+        p.shinR = new Vector3(-10f, 0f, 0f);
         return p;
     }
 
