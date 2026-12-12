@@ -31,6 +31,23 @@ public class Boss2Rig : MonoBehaviour
         public Vector3 blade;
     }
 
+    // Tuning is authored on Boss2 and handed over every frame; the rig only
+    // interprets it. Keeps all the exposed knobs in one Inspector panel.
+    public struct LocomotionInput
+    {
+        public float time;
+        public float phase;
+        public float gait;
+        public float stride;
+        public float bob;
+        public float kneeLift;
+        public float armSwing;
+        public float torsoTwist;
+        public float torsoLean;
+        public float runLean;
+        public float blendTime;
+    }
+
     Vector3 bodyRestPos;
     Quaternion bodyRest, torsoRest, headRest, skirtRest, haloRest;
     Quaternion shoulderLRest, shoulderRRest;
@@ -40,6 +57,8 @@ public class Boss2Rig : MonoBehaviour
     TrailRenderer trail;
     Vector3 bladeRest;
     Vector3 bladeInHand;
+    Renderer[] soleL, soleR;
+    float groundY = float.NegativeInfinity;
 
     Pose applied, fromPose;
     float driftTime;
@@ -125,6 +144,7 @@ public class Boss2Rig : MonoBehaviour
         applied = StancePose();
         fromPose = applied;
 
+        CacheSoles();
         BuildTrail();
     }
 
@@ -191,6 +211,9 @@ public class Boss2Rig : MonoBehaviour
     // Always-on motion. Recorded here and folded into the next pose application.
     public void Drift(float time) => driftTime = time;
 
+    // Floor line used to keep the sabatons from clipping during any pose blend.
+    public void SetGround(float y) => groundY = y;
+
     public void Idle(float time)
     {
         Pose p = StancePose();
@@ -216,6 +239,122 @@ public class Boss2Rig : MonoBehaviour
         p.blade += new Vector3(0f, breath * 0.035f, sway * 0.030f);
 
         Apply(applied, p, 1f - Mathf.Exp(-4f * Time.deltaTime));
+    }
+
+    // Heavy armored locomotion. The leg phase comes from the distance the root
+    // actually travelled (see Boss2.Chase), so stride length and speed stay in
+    // sync. StancePose and all attack poses are left untouched: this only adds
+    // a gait on top of the stance, and the attack states capture whatever is on
+    // screen when they start.
+    public void Locomote(LocomotionInput m)
+    {
+        float gait = Mathf.Clamp01(m.gait);
+        if (gait <= 0.0001f)
+        {
+            Idle(m.time);
+            return;
+        }
+
+        Pose p = StancePose();
+
+        float swing = Mathf.Sin(m.phase);
+        float cos = Mathf.Cos(m.phase);
+        float stride = m.stride * gait;
+
+        // Legs swing in opposition around the authored stance.
+        p.thighL.x += -swing * stride;
+        p.thighR.x += swing * stride;
+
+        // Swing leg folds as it travels forward (left leads on the cos-positive
+        // half), giving a deliberate, heavy heel lift instead of a stiff scissor.
+        float liftL = Mathf.Max(0f, cos) * gait;
+        float liftR = Mathf.Max(0f, -cos) * gait;
+        p.thighL.x += -m.kneeLift * 0.35f * liftL;
+        p.thighR.x += -m.kneeLift * 0.35f * liftR;
+        p.shinL.x += m.kneeLift * liftL;
+        p.shinR.x -= m.kneeLift * liftR;
+
+        // Weight: at the long ends of the step the knees give and the hips sink
+        // onto the support leg. The sole snap below converts that fold into the
+        // visible bob while keeping the sabatons on the floor.
+        float support = 0.5f - 0.5f * Mathf.Cos(2f * m.phase);
+        float bob = m.bob * gait * support;
+        if (bob > 0f)
+        {
+            p.shinL.x += bob * 55f;
+            p.shinR.x -= bob * 55f;
+        }
+
+        // Counter-swing: left foot forward pulls the sword shoulder back and the
+        // shield shoulder forward, so the walk never reads as same-side.
+        float arm = m.armSwing * gait;
+        p.armR.x -= arm * swing;
+        p.armL.x += arm * swing;
+        p.shoulderR.x -= arm * 0.3f * swing;
+        p.shoulderL.x += arm * 0.3f * swing;
+
+        // Torso sway / twist against the stepping leg; the head keeps looking
+        // down the walk instead of being dragged around.
+        p.torso.y += -m.torsoTwist * gait * swing;
+        p.torso.z += m.torsoLean * gait * swing;
+        p.head.y += m.torsoTwist * 0.7f * gait * swing;
+        p.head.z -= m.torsoLean * 0.6f * gait * swing;
+        p.body.y += m.torsoTwist * 0.25f * gait * swing;
+        p.body.x += m.runLean;
+        p.torso.x += Mathf.Sin(m.time * 2.4f) * gait * 1.2f;
+
+        float blend = m.blendTime <= 0.001f
+            ? 1f
+            : Mathf.Clamp01(Time.deltaTime / m.blendTime);
+        Apply(applied, p, blend);
+
+        // Walking has no flight phase: the lowest sole is the support foot, so
+        // let the hips ride its exact height. This both removes the bounce that
+        // would float the boss and turns knee fold into the visible body bob.
+        SettleFeet(groundY, true);
+    }
+
+    // Guards the soles against the sampled floor. When plant is true the lowest
+    // sole is snapped exactly onto it (walk); otherwise the body is only lifted
+    // out of the floor and authored airborne poses are left alone (attacks).
+    void SettleFeet(float floorY, bool plant)
+    {
+        if (!body || float.IsInfinity(floorY)) return;
+
+        float low = LowestSoleY();
+        if (float.IsInfinity(low)) return;
+
+        float lift = floorY - low;
+        if (!plant && lift <= 0.0005f) return;
+        if (Mathf.Abs(lift) < 0.0005f) return;
+
+        body.localPosition += Vector3.up * lift;
+        applied.bodyOffset.y += lift;
+    }
+
+    float LowestSoleY()
+    {
+        float y = float.PositiveInfinity;
+        y = MinRendererY(soleL, y);
+        y = MinRendererY(soleR, y);
+        return y;
+    }
+
+    static float MinRendererY(Renderer[] renderers, float y)
+    {
+        if (renderers == null) return y;
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r && r.enabled) y = Mathf.Min(y, r.bounds.min.y);
+        }
+        return y;
+    }
+
+    void CacheSoles()
+    {
+        soleL = footL ? footL.GetComponentsInChildren<Renderer>(true) : null;
+        soleR = footR ? footR.GetComponentsInChildren<Renderer>(true) : null;
     }
 
     // A1: coiled overhead diagonal cut from the right shoulder.
@@ -598,6 +737,11 @@ public class Boss2Rig : MonoBehaviour
         if (halo)
             halo.localRotation = haloRest * Quaternion.Euler(
                 Mathf.Sin(driftTime * 0.9f) * 4f, Mathf.Sin(driftTime * 0.6f) * 10f, 0f);
+
+        // Poses and their blends are authored above the floor, but some
+        // recovery blends pass a few centimetres through it. Nudge the whole
+        // body up only when a sole actually goes under the sampled floor.
+        SettleFeet(groundY, false);
     }
 
     // The wrist solves the blade direction. It keeps the roll the sword rests with,

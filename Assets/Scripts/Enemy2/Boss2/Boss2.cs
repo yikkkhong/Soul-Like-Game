@@ -29,6 +29,44 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
     public float health = 600f;
     public string displayName = "Boss2";
 
+    [Header("Chase")]
+    [Tooltip("Heavy, deliberate approach speed.")]
+    public float walkSpeed = 1.35f;
+    [Tooltip("Charging speed once the player is far away.")]
+    public float runSpeed = 2.7f;
+    [Tooltip("The boss stops once it gets this close, then settles into its stance.")]
+    public float stopDistance = 4.6f;
+    [Tooltip("Beyond this distance the boss charges instead of walking.")]
+    public float runThresholdDistance = 11f;
+    public float acceleration = 3.5f;
+    public float deceleration = 4.5f;
+    [Tooltip("Yaw rate while walking (degrees-ish, used as an exponential rate).")]
+    public float turnRate = 3.5f;
+    [Tooltip("Distance over which the last approach eases to a stop.")]
+    public float approachRadius = 1.1f;
+
+    [Header("Locomotion")]
+    [Tooltip("Stride cycles per second at walkSpeed.")]
+    public float stepFrequency = 0.75f;
+    [Tooltip("How far the thighs swing each way, in degrees.")]
+    public float strideAngle = 24f;
+    [Tooltip("Stride and swing multiplier when charging.")]
+    public float runStrideScale = 1.35f;
+    [Tooltip("How far the hips sink onto the support leg, in metres.")]
+    public float bodyBobAmount = 0.09f;
+    [Tooltip("Extra knee fold on the swing leg, in degrees.")]
+    public float kneeLift = 20f;
+    [Tooltip("Opposite-arm swing in degrees.")]
+    public float armSwing = 7f;
+    [Tooltip("Torso twist against the legs, in degrees.")]
+    public float torsoTwist = 5f;
+    [Tooltip("Torso side lean with the stride, in degrees.")]
+    public float torsoLean = 3.5f;
+    [Tooltip("Extra forward lean while charging, in degrees.")]
+    public float runLean = 6f;
+    [Tooltip("Time to blend between stance and walk/run, in seconds.")]
+    public float locomotionBlend = 0.2f;
+
     [Header("Probe")]
     public float probeRange = 3.8f;
     public float probeWindup = 0.55f;
@@ -71,6 +109,14 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
     bool bladeHit;
     Vector3 heavyFrom, heavyTo;
 
+    float currentSpeed;
+    float gaitPhase;
+    bool hasGround;
+    float groundOffset;
+    float lastFloorY;
+    readonly RaycastHit[] groundHits = new RaycastHit[8];
+    readonly RaycastHit[] stepHits = new RaycastHit[8];
+
 
     public float Health => health;
     public float MaxHealth => maxHealth;
@@ -102,6 +148,13 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
             rig.SetTrailMaterial(blade.impact.cyan);
 
         nextProbe = TimeManager.GameTime + 1f;
+
+        if (SampleGround(out float groundY))
+        {
+            hasGround = true;
+            lastFloorY = groundY;
+            groundOffset = transform.position.y - groundY;
+        }
     }
 
     void Update()
@@ -118,27 +171,37 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         float now = TimeManager.GameTime - held;
         FacePlayer();
         if (rig) rig.Drift(now);
+        if (rig) rig.SetGround(hasGround ? lastFloorY : float.NegativeInfinity);
 
         float t = now - stateStart;
 
         switch (state)
         {
             case State.Idle:
-                if (rig) rig.Idle(now);
+            {
+                float dist = FlatDistance();
+
+                // Attacks keep priority: if a swing is ready and the player is in
+                // reach, start it and never move on the same frame.
+                bool attacking = false;
                 if (TimeManager.GameTime >= nextProbe)
                 {
-                    float dist = FlatDistance();
                     if (dist <= probeRange)
                     {
                         a2Triggered = false;
                         Enter(State.ProbeWindup);
+                        attacking = true;
                     }
                     else if (dist <= heavyRange)
                     {
                         Enter(State.HeavyWindup);
+                        attacking = true;
                     }
                 }
+
+                if (!attacking) Chase(now, dist);
                 break;
+            }
 
             case State.ProbeWindup:
                 if (rig) rig.Windup(Mathf.Clamp01(t / probeWindup));
@@ -251,6 +314,11 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         state = next;
         stateStart = TimeManager.GameTime - held;
 
+        // Every attack owns the body: no chasing, no footsteps. The stance is
+        // picked up again from the pose actually on screen when Idle resumes.
+        currentSpeed = 0f;
+        gaitPhase = 0f;
+
         if (rig)
             rig.Capture();
 
@@ -285,8 +353,9 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         }
     }
 
-    float FaceRate => state == State.Idle ? 8f :
-        (state == State.ProbeSlash || state == State.ProbeA2Slash || state == State.HeavySlash) ? 0f : 3f;
+    float FaceRate => state == State.Idle
+        ? (currentSpeed > 0.05f ? turnRate : 8f)
+        : (state == State.ProbeSlash || state == State.ProbeA2Slash || state == State.HeavySlash) ? 0f : 3f;
 
     void FacePlayer()
     {
@@ -305,6 +374,170 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         Vector3 flat = player.position - transform.position;
         flat.y = 0f;
         return flat.magnitude;
+    }
+
+    // Walk/run chase. The root is moved directly (no CharacterController), the
+    // ground height is re-sampled with a downward ray, and a capsule cast keeps
+    // the body out of walls. An attack state never reaches this method.
+    void Chase(float now, float distance)
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0f)
+        {
+            if (rig) rig.Idle(now);
+            return;
+        }
+
+        Vector3 flatForward = transform.forward;
+        flatForward.y = 0f;
+        if (flatForward.sqrMagnitude < 1e-5f) flatForward = Vector3.forward;
+        flatForward.Normalize();
+
+        Vector3 toPlayer = player.position - transform.position;
+        toPlayer.y = 0f;
+        if (toPlayer.sqrMagnitude < 1e-5f)
+        {
+            currentSpeed = 0f;
+            if (rig) rig.Idle(now);
+            return;
+        }
+        Vector3 heading = toPlayer.normalized;
+
+        // Do not strafe: turn first, then walk forward. This keeps the feet and
+        // the travelling direction aligned and avoids skating sideways.
+        float align = Mathf.Clamp01(Vector3.Dot(flatForward, heading));
+        float drive = Mathf.Clamp01((align - 0.05f) / 0.75f);
+
+        float target = 0f;
+        if (distance > stopDistance)
+        {
+            target = distance >= runThresholdDistance ? runSpeed : walkSpeed;
+            target *= Mathf.Clamp01((distance - stopDistance) / Mathf.Max(0.1f, approachRadius));
+            target *= drive;
+        }
+
+        float rate = target >= currentSpeed ? acceleration : deceleration;
+        currentSpeed = Mathf.MoveTowards(currentSpeed, target, rate * dt);
+
+        if (currentSpeed < 0.02f)
+        {
+            currentSpeed = 0f;
+            if (rig) rig.Idle(now);
+            return;
+        }
+
+        float step = currentSpeed * dt;
+        Vector3 move = flatForward * step;
+
+        if (Blocked(flatForward, step, out Vector3 normal))
+        {
+            Vector3 slide = Vector3.ProjectOnPlane(flatForward, normal);
+            slide.y = 0f;
+            if (slide.sqrMagnitude < 1e-4f || Blocked(slide.normalized, step, out _))
+                move = Vector3.zero;
+            else
+                move = slide.normalized * step;
+        }
+
+        if (move.sqrMagnitude > 0f)
+            transform.position += move;
+
+        if (hasGround && SampleGround(out float floorY))
+        {
+            lastFloorY = floorY;
+            Vector3 grounded = transform.position;
+            grounded.y = floorY + groundOffset;
+            transform.position = grounded;
+        }
+
+        if (rig)
+        {
+            float run01 = Mathf.InverseLerp(walkSpeed, runSpeed, currentSpeed);
+            float stride = Mathf.Max(0.25f, walkSpeed / Mathf.Max(0.05f, stepFrequency));
+            stride *= Mathf.Lerp(1f, runStrideScale, run01);
+
+            // Phase advances with the distance actually covered, so a slow walk
+            // takes short steps and a charge takes long ones: no foot skating.
+            if (move.sqrMagnitude > 0f)
+                gaitPhase += move.magnitude / stride * Mathf.PI * 2f;
+
+            rig.Locomote(new Boss2Rig.LocomotionInput
+            {
+                time = now,
+                phase = gaitPhase,
+                gait = Mathf.Clamp01(currentSpeed / Mathf.Max(0.1f, walkSpeed * 0.8f)),
+                stride = strideAngle * Mathf.Lerp(1f, runStrideScale, run01),
+                bob = bodyBobAmount,
+                kneeLift = kneeLift,
+                armSwing = armSwing,
+                torsoTwist = torsoTwist,
+                torsoLean = torsoLean,
+                runLean = runLean * run01,
+                blendTime = locomotionBlend
+            });
+        }
+    }
+
+    bool Blocked(Vector3 direction, float distance, out Vector3 normal)
+    {
+        normal = Vector3.zero;
+        Vector3 low = transform.position + Vector3.up * 1.0f;
+        Vector3 high = transform.position + Vector3.up * 3.4f;
+
+        int count = Physics.CapsuleCastNonAlloc(low, high, 1.1f, direction, stepHits,
+            distance + 0.06f, ~0, QueryTriggerInteraction.Ignore);
+
+        bool found = false;
+        float best = float.PositiveInfinity;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = stepHits[i];
+            if (!hit.collider) continue;
+
+            Transform other = hit.collider.transform;
+            if (other == transform || other.IsChildOf(transform)) continue;
+
+            // Floors and low steps are not walls.
+            if (Mathf.Abs(hit.normal.y) > 0.55f) continue;
+
+            if (hit.distance < best)
+            {
+                best = hit.distance;
+                normal = hit.normal;
+                found = true;
+            }
+        }
+
+        if (!found) return false;
+
+        normal.y = 0f;
+        if (normal.sqrMagnitude < 1e-4f) return false;
+        normal.Normalize();
+        return true;
+    }
+
+    bool SampleGround(out float y)
+    {
+        y = lastFloorY;
+        Vector3 origin = transform.position + Vector3.up * 6f;
+        int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, 30f,
+            ~0, QueryTriggerInteraction.Ignore);
+
+        float best = float.PositiveInfinity;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = groundHits[i];
+            if (!hit.collider) continue;
+
+            Transform other = hit.collider.transform;
+            if (other == transform || other.IsChildOf(transform)) continue;
+            if (hit.point.y > transform.position.y + 0.75f) continue;
+            if (hit.point.y < best) best = hit.point.y;
+        }
+
+        if (float.IsInfinity(best)) return false;
+        y = best;
+        return true;
     }
 
 
