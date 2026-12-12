@@ -17801,6 +17801,24 @@ MonoBehaviour:
   maxHealth: 340
   health: 340
   displayName: HOLLOW DUELIST
+  walkSpeed: 1.35
+  runSpeed: 4.7
+  stopDistance: 4.6
+  runThresholdDistance: 7.5
+  acceleration: 3.5
+  deceleration: 4.5
+  turnRate: 3.5
+  approachRadius: 1.1
+  stepFrequency: 0.75
+  strideAngle: 24
+  runStrideScale: 1.4
+  bodyBobAmount: 0.09
+  kneeLift: 20
+  armSwing: 7
+  torsoTwist: 5
+  torsoLean: 3.5
+  runLean: 14
+  locomotionBlend: 0.2
   probeRange: 5.3199997
   probeWindup: 0.55
   probeActive: 0.14

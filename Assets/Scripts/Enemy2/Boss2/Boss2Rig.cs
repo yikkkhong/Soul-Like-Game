@@ -41,10 +41,18 @@ public class Boss2Rig : MonoBehaviour
         public float stride;
         public float bob;
         public float kneeLift;
+        public float thighLiftScale;
+        public float bobKneePerMetre;
         public float armSwing;
+        public float shoulderSwingScale;
         public float torsoTwist;
+        public float headTwistScale;
         public float torsoLean;
+        public float headLeanScale;
+        public float bodyTwistScale;
         public float runLean;
+        public float chestBreathAmount;
+        public float chestBreathRate;
         public float blendTime;
     }
 
@@ -269,8 +277,8 @@ public class Boss2Rig : MonoBehaviour
         // half), giving a deliberate, heavy heel lift instead of a stiff scissor.
         float liftL = Mathf.Max(0f, cos) * gait;
         float liftR = Mathf.Max(0f, -cos) * gait;
-        p.thighL.x += -m.kneeLift * 0.35f * liftL;
-        p.thighR.x += -m.kneeLift * 0.35f * liftR;
+        p.thighL.x += -m.kneeLift * m.thighLiftScale * liftL;
+        p.thighR.x += -m.kneeLift * m.thighLiftScale * liftR;
         p.shinL.x += m.kneeLift * liftL;
         p.shinR.x -= m.kneeLift * liftR;
 
@@ -281,8 +289,8 @@ public class Boss2Rig : MonoBehaviour
         float bob = m.bob * gait * support;
         if (bob > 0f)
         {
-            p.shinL.x += bob * 55f;
-            p.shinR.x -= bob * 55f;
+            p.shinL.x += bob * m.bobKneePerMetre;
+            p.shinR.x -= bob * m.bobKneePerMetre;
         }
 
         // Counter-swing: left foot forward pulls the sword shoulder back and the
@@ -290,18 +298,18 @@ public class Boss2Rig : MonoBehaviour
         float arm = m.armSwing * gait;
         p.armR.x -= arm * swing;
         p.armL.x += arm * swing;
-        p.shoulderR.x -= arm * 0.3f * swing;
-        p.shoulderL.x += arm * 0.3f * swing;
+        p.shoulderR.x -= arm * m.shoulderSwingScale * swing;
+        p.shoulderL.x += arm * m.shoulderSwingScale * swing;
 
         // Torso sway / twist against the stepping leg; the head keeps looking
         // down the walk instead of being dragged around.
         p.torso.y += -m.torsoTwist * gait * swing;
         p.torso.z += m.torsoLean * gait * swing;
-        p.head.y += m.torsoTwist * 0.7f * gait * swing;
-        p.head.z -= m.torsoLean * 0.6f * gait * swing;
-        p.body.y += m.torsoTwist * 0.25f * gait * swing;
+        p.head.y += m.torsoTwist * m.headTwistScale * gait * swing;
+        p.head.z -= m.torsoLean * m.headLeanScale * gait * swing;
+        p.body.y += m.torsoTwist * m.bodyTwistScale * gait * swing;
         p.body.x += m.runLean;
-        p.torso.x += Mathf.Sin(m.time * 2.4f) * gait * 1.2f;
+        p.torso.x += Mathf.Sin(m.time * m.chestBreathRate) * gait * m.chestBreathAmount;
 
         float blend = m.blendTime <= 0.001f
             ? 1f

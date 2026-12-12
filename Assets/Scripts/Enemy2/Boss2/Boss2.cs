@@ -44,6 +44,16 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
     public float turnRate = 3.5f;
     [Tooltip("Distance over which the last approach eases to a stop.")]
     public float approachRadius = 1.1f;
+    [Tooltip("Above this speed the boss uses the slower moving turn rate.")]
+    public float turnSpeedThreshold = 0.05f;
+    [Tooltip("Heading error below this stops forward drive while the boss pivots.")]
+    public float headingDeadzone = 0.05f;
+    [Tooltip("Heading range used to ramp drive from zero to full speed.")]
+    public float headingRamp = 0.75f;
+    [Tooltip("Below this speed the boss is considered stopped.")]
+    public float stopSpeed = 0.02f;
+    [Tooltip("Fraction of walkSpeed at which the gait reaches full amplitude.")]
+    public float gaitFullSpeed = 0.8f;
 
     [Header("Locomotion")]
     [Tooltip("Stride cycles per second at walkSpeed.")]
@@ -56,14 +66,30 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
     public float bodyBobAmount = 0.09f;
     [Tooltip("Extra knee fold on the swing leg, in degrees.")]
     public float kneeLift = 20f;
+    [Tooltip("Thigh lift as a fraction of kneeLift.")]
+    public float thighLiftScale = 0.35f;
+    [Tooltip("Knee fold in degrees per metre of body bob.")]
+    public float bobKneePerMetre = 55f;
     [Tooltip("Opposite-arm swing in degrees.")]
     public float armSwing = 7f;
+    [Tooltip("Shoulder counter-swing as a fraction of armSwing.")]
+    public float shoulderSwingScale = 0.3f;
     [Tooltip("Torso twist against the legs, in degrees.")]
     public float torsoTwist = 5f;
+    [Tooltip("Head counter-twist as a fraction of torsoTwist.")]
+    public float headTwistScale = 0.7f;
     [Tooltip("Torso side lean with the stride, in degrees.")]
     public float torsoLean = 3.5f;
+    [Tooltip("Head counter-lean as a fraction of torsoLean.")]
+    public float headLeanScale = 0.6f;
+    [Tooltip("Hip counter-twist as a fraction of torsoTwist.")]
+    public float bodyTwistScale = 0.25f;
     [Tooltip("Extra forward lean while charging, in degrees.")]
     public float runLean = 6f;
+    [Tooltip("Chest heave while walking, in degrees.")]
+    public float chestBreathAmount = 1.2f;
+    [Tooltip("Chest heave speed while walking.")]
+    public float chestBreathRate = 2.4f;
     [Tooltip("Time to blend between stance and walk/run, in seconds.")]
     public float locomotionBlend = 0.2f;
 
@@ -354,7 +380,7 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
     }
 
     float FaceRate => state == State.Idle
-        ? (currentSpeed > 0.05f ? turnRate : 8f)
+        ? (currentSpeed > turnSpeedThreshold ? turnRate : 8f)
         : (state == State.ProbeSlash || state == State.ProbeA2Slash || state == State.HeavySlash) ? 0f : 3f;
 
     void FacePlayer()
@@ -406,7 +432,7 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         // Do not strafe: turn first, then walk forward. This keeps the feet and
         // the travelling direction aligned and avoids skating sideways.
         float align = Mathf.Clamp01(Vector3.Dot(flatForward, heading));
-        float drive = Mathf.Clamp01((align - 0.05f) / 0.75f);
+        float drive = Mathf.Clamp01((align - headingDeadzone) / Mathf.Max(0.01f, headingRamp));
 
         float target = 0f;
         if (distance > stopDistance)
@@ -419,7 +445,7 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         float rate = target >= currentSpeed ? acceleration : deceleration;
         currentSpeed = Mathf.MoveTowards(currentSpeed, target, rate * dt);
 
-        if (currentSpeed < 0.02f)
+        if (currentSpeed < stopSpeed)
         {
             currentSpeed = 0f;
             if (rig) rig.Idle(now);
@@ -465,14 +491,22 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
             {
                 time = now,
                 phase = gaitPhase,
-                gait = Mathf.Clamp01(currentSpeed / Mathf.Max(0.1f, walkSpeed * 0.8f)),
+                gait = Mathf.Clamp01(currentSpeed / Mathf.Max(0.01f, walkSpeed * gaitFullSpeed)),
                 stride = strideAngle * Mathf.Lerp(1f, runStrideScale, run01),
                 bob = bodyBobAmount,
                 kneeLift = kneeLift,
+                thighLiftScale = thighLiftScale,
+                bobKneePerMetre = bobKneePerMetre,
                 armSwing = armSwing,
+                shoulderSwingScale = shoulderSwingScale,
                 torsoTwist = torsoTwist,
+                headTwistScale = headTwistScale,
                 torsoLean = torsoLean,
+                headLeanScale = headLeanScale,
+                bodyTwistScale = bodyTwistScale,
                 runLean = runLean * run01,
+                chestBreathAmount = chestBreathAmount,
+                chestBreathRate = chestBreathRate,
                 blendTime = locomotionBlend
             });
         }
