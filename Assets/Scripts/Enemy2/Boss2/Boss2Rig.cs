@@ -18,16 +18,7 @@ public class Boss2Rig : MonoBehaviour
     public Transform elbowL, elbowR;
     public Transform handL, handR;
 
-    [Header("Driving")]
-    [Tooltip("When on, the AnimatorController drives every bone and all procedural posing " +
-             "is skipped. Blade queries, trails, hitstop and combat logic keep working.")]
-    public bool useAnimator = true;
-
-    [Header("Legs")]
-    [Tooltip("True when legs and the proportion refit were baked into the scene " +
-             "(Tools > Boss2 > 1. Bake Rig To Scene). Awake then reuses the scene " +
-             "nodes instead of regenerating or rescaling them.")]
-    public bool rigBakedInScene = false;
+    [Header("Legs (built at runtime)")]
     public float hipY = -0.05f;
     public float legThickness = 0.22f;
 
@@ -117,83 +108,18 @@ public class Boss2Rig : MonoBehaviour
             bladeInHand = Vector3.forward;
         }
 
-        // A baked rig may exist even when the flag was not saved (for example if
-        // the scene was reloaded after baking). Detect the scene nodes so Play
-        // Mode never stacks a second pair of legs or repeats RefitProportions.
-        bool bakedLegsPresent = HasBakedLegs();
-
-        if (bakedLegsPresent)
-        {
-            BindBakedLegs();
-            if (!rigBakedInScene)
-            {
-                rigBakedInScene = true;
-                Debug.LogWarning("Boss2Rig: baked legs were found while rigBakedInScene was off. " +
-                                 "Using the existing rig; enable rigBakedInScene and save the scene.", this);
-            }
-        }
-        else if (rigBakedInScene)
-        {
-            Debug.LogWarning("Boss2Rig: rigBakedInScene is on but Hip L/R are missing. " +
-                             "Building legs only; proportions stay as baked.", this);
-            BuildLegs();
-        }
-
         applied = StancePose();
         fromPose = applied;
 
-        if (!rigBakedInScene)
-        {
-            RefitProportions();
-            BuildLegs();
-        }
+        RefitProportions();
+        BuildLegs();
         BuildTrail();
-    }
-
-    bool HasBakedLegs()
-    {
-        if (!body) return false;
-        return body.Find("Hip L") != null || body.Find("Hip R") != null;
-    }
-
-    // Reuses the leg hierarchy that the Editor bake wrote into the scene, so
-    // Play Mode neither rescales proportions a second time nor builds a second
-    // pair of legs.
-    void BindBakedLegs()
-    {
-        if (!body) return;
-
-        hipL = body.Find("Hip L");
-        hipR = body.Find("Hip R");
-
-        if (hipL)
-        {
-            thighL = hipL.Find("Thigh L");
-            if (thighL) kneeL = thighL.Find("Knee L");
-            if (kneeL) shinL = kneeL.Find("Shin L");
-            if (shinL) footL = shinL.Find("Foot L");
-        }
-        if (hipR)
-        {
-            thighR = hipR.Find("Thigh R");
-            if (thighR) kneeR = thighR.Find("Knee R");
-            if (kneeR) shinR = kneeR.Find("Shin R");
-            if (shinR) footR = shinR.Find("Foot R");
-        }
-
-        if (!hipL || !hipR)
-            Debug.LogWarning("Boss2Rig: rigBakedInScene is on but Hip L/R were not found. " +
-                             "Re-run Tools > Boss2 > 1. Bake Rig To Scene.", this);
-
-        CacheLegRest();
     }
 
     // Pulls the silhouette toward a tall, narrow-waisted knight: hides the old
     // floor-length skirt blocks, slims the waist, lifts the head off the chest
     // and stretches the arms so the L-shaped elbows clear the torso.
-    // Public so the Editor baker can run it once in Edit Mode; Awake also calls
-    // it when rigBakedInScene is off.
-    public void RefitProportions()
+    void RefitProportions()
     {
         // 1. Remove the old lower-body skirt/robe blocks sitting between the legs.
         if (skirt)
@@ -265,7 +191,7 @@ public class Boss2Rig : MonoBehaviour
     // Two low-poly legs (thigh + shin + foot) so the boss reads as standing on
     // the floor instead of floating. The feet are placed by raycasting down to
     // the walkable surface; no colliders are added to the legs.
-    public void BuildLegs()
+    void BuildLegs()
     {
         if (!body) return;
 
@@ -307,17 +233,12 @@ public class Boss2Rig : MonoBehaviour
         MakeLegMesh("Shin R mesh", shinR, new Vector3(0f, -shinLen * 0.5f, 0f), new Vector3(legThickness, shinLen, legThickness), mat);
         MakeLegMesh("Foot R mesh", footR, new Vector3(0f, legThickness * 0.4f, 0.14f), new Vector3(legThickness * 1.15f, legThickness * 0.55f, 0.34f), mat);
 
-        CacheLegRest();
-    }
-
-    void CacheLegRest()
-    {
-        if (thighL) thighLRest = thighL.localRotation;
-        if (thighR) thighRRest = thighR.localRotation;
-        if (shinL) shinLRest = shinL.localRotation;
-        if (shinR) shinRRest = shinR.localRotation;
-        if (footL) footLRest = footL.localRotation;
-        if (footR) footRRest = footR.localRotation;
+        thighLRest = thighL.localRotation;
+        thighRRest = thighR.localRotation;
+        shinLRest = shinL.localRotation;
+        shinRRest = shinR.localRotation;
+        footLRest = footL.localRotation;
+        footRRest = footR.localRotation;
     }
 
     static Transform MakeLegPivot(string name, Transform parent, Vector3? localPos = null)
@@ -398,7 +319,6 @@ public class Boss2Rig : MonoBehaviour
 
     public void Idle(float time)
     {
-        if (useAnimator) return;
         Pose p = StancePose();
 
         // Heavy, readable breathing on top of the stance: the chest heaves, the
@@ -432,7 +352,6 @@ public class Boss2Rig : MonoBehaviour
     // A1: coiled overhead diagonal cut from the right shoulder.
     public void Windup(float t)
     {
-        if (useAnimator) return;
         // Snaps into the coil almost immediately, then holds the taut pose.
         float reach = EaseOutExpo(t);
         float tremble = Mathf.Clamp01((t - 0.55f) / 0.45f);
@@ -447,14 +366,12 @@ public class Boss2Rig : MonoBehaviour
 
     public void Slash(float t)
     {
-        if (useAnimator) return;
         // Slow wind, explosive release, then the blade carries past the target.
         Apply(fromPose, ProbeSlashOvershootPose(), EaseInOutExpo(t));
     }
 
     public void Recover(float t)
     {
-        if (useAnimator) return;
         // Pulls back fast out of the overshoot, then settles slowly into the guard.
         Apply(fromPose, StancePose(), EaseOutCubic(t));
     }
@@ -462,26 +379,22 @@ public class Boss2Rig : MonoBehaviour
     // A2: collects the follow-through and rips a rising cut back across the body.
     public void A2Windup(float t)
     {
-        if (useAnimator) return;
         Apply(fromPose, ProbeA2WindupPose(), EaseOutExpo(t));
     }
 
     public void A2Slash(float t)
     {
-        if (useAnimator) return;
         Apply(fromPose, ProbeA2SlashOvershootPose(), EaseInOutExpo(t));
     }
 
     public void A2Recover(float t)
     {
-        if (useAnimator) return;
         Apply(fromPose, StancePose(), EaseOutCubic(t));
     }
 
     // Heavy: both hands haul the blade overhead, then a full-body chop into the floor.
     public void HeavyWindup(float t)
     {
-        if (useAnimator) return;
         // Hauls the blade up early, then hangs at the top with a heavy tremble.
         float reach = EaseOutExpo(t);
         float tremble = Mathf.Clamp01((t - 0.55f) / 0.45f);
@@ -496,14 +409,12 @@ public class Boss2Rig : MonoBehaviour
 
     public void HeavySlash(float t)
     {
-        if (useAnimator) return;
         Apply(fromPose, HeavySlashOvershootPose(), EaseInOutExpo(t));
     }
 
     // The blade is on the floor: the body keeps sinking a little so the hit reads as weight.
     public void HeavyImpact(float t)
     {
-        if (useAnimator) return;
         Pose p = HeavySlamPose();
         p.bodyOffset.y -= 0.09f;
         p.body.x += 4f;
@@ -514,7 +425,6 @@ public class Boss2Rig : MonoBehaviour
 
     public void HeavyRecover(float t)
     {
-        if (useAnimator) return;
         Apply(fromPose, StancePose(), EaseOutCubic(t));
     }
 
@@ -536,7 +446,6 @@ public class Boss2Rig : MonoBehaviour
     // Knocked back by an incoming hit: the whole body is displaced for a beat.
     public void Hurt(Vector3 point, Vector3 incoming)
     {
-        if (useAnimator) return;
         if (!body) return;
         Vector3 dir = body.InverseTransformDirection(incoming.normalized);
         hurtOffset += dir * 0.14f;
@@ -768,7 +677,6 @@ public class Boss2Rig : MonoBehaviour
 
     void Apply(Pose a, Pose b, float t)
     {
-        if (useAnimator) return;
         DecayHurt();
         Pose n = Blend(a, b, t);
 
@@ -814,7 +722,6 @@ public class Boss2Rig : MonoBehaviour
     // so the guard stays readable while the edge tracks the authored arc.
     void AimBlade(Vector3 dir)
     {
-        if (useAnimator) return;
         if (!handR || !elbowR || !body) return;
         if (bladeInHand.sqrMagnitude < 1e-6f) return;
         Vector3 want = elbowR.InverseTransformDirection(body.TransformDirection(dir.normalized));

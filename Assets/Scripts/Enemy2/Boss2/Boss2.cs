@@ -87,19 +87,10 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
     bool hitDone;
     CoreBlade blade;
     CoreVitals vitals;
-    Animator animator;
 
     void Start()
     {
         if (!rig) rig = GetComponent<Boss2Rig>();
-
-        if (!animator) animator = GetComponent<Animator>();
-        if (!animator && rig) animator = rig.GetComponent<Animator>();
-
-        if (rig && rig.useAnimator && !animator)
-            Debug.LogWarning("Boss2: useAnimator is on but no Animator/AnimatorController is " +
-                             "attached. Run Tools > Boss2 > 3. Export Clips And Animator, or " +
-                             "turn useAnimator off.", this);
 
         if (player)
         {
@@ -115,19 +106,13 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
 
     void Update()
     {
-        // The Animator advances on scaled time while hitstop is measured in
-        // unscaled game time. Freeze the clip for the whole pause so contact
-        // reads on the exact impact frame, then resume it.
-        bool hitStopped = blade && blade.impact && blade.impact.clock && blade.impact.clock.HitStopped;
-        if (animator) animator.speed = hitStopped ? 0f : 1f;
-
         if (TimeManager.GameplaySuspended) return;
         if (Defeated || !player || !blade || !vitals) return;
         if (vitals.Health <= 0f) return;
 
-        // Hitstop advances unscaled game time; hold the state timers with it so
-        // the boss freezes on the frame of impact instead of sliding through it.
-        if (hitStopped)
+        // Hitstop advances unscaled game time; hold the animation with it so the
+        // boss freezes on the frame of impact instead of sliding through it.
+        if (blade.impact && blade.impact.clock && blade.impact.clock.HitStopped)
             held += Time.unscaledDeltaTime;
 
         float now = TimeManager.GameTime - held;
@@ -269,8 +254,6 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
         if (rig)
             rig.Capture();
 
-        PlayAnimator(next);
-
         if (next == State.ProbeSlash || next == State.ProbeA2Slash || next == State.HeavySlash)
         {
             if (rig) rig.TrailOn();
@@ -300,26 +283,6 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
                 GroundBurst(tip, 18);
             }
         }
-    }
-
-    // State changes pick the authored clip. Each clip already contains its own
-    // windup, slash and recover, so the later sub-states keep playing it without
-    // restarting the animation.
-    void PlayAnimator(State next)
-    {
-        if (!animator || !rig || !rig.useAnimator) return;
-
-        string clip;
-        switch (next)
-        {
-            case State.Idle: clip = "Idle"; break;
-            case State.ProbeWindup: clip = "A1"; break;
-            case State.ProbeA2Windup: clip = "A2"; break;
-            case State.HeavyWindup: clip = "Heavy"; break;
-            default: return;
-        }
-
-        animator.CrossFade(clip, 0.08f, 0, 0f);
     }
 
     float FaceRate => state == State.Idle ? 8f :
