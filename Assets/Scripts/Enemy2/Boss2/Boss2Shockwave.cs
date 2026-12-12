@@ -12,6 +12,8 @@ public sealed class Boss2Shockwave : MonoBehaviour
     public float reach = 5.6f;
     public float damage = 16f;
     public float width = 0.22f;
+    [Tooltip("Visual height of the ring above the floor. Cosmetic only: damage is measured on the flat radius.")]
+    public float ringHeight = 0.22f;
 
     LineRenderer ring;
     bool charging, sweeping, crossed, canDamage;
@@ -49,7 +51,7 @@ public sealed class Boss2Shockwave : MonoBehaviour
         charging = true;
         sweeping = false;
         center = at;
-        center.y = 0.06f;
+        center.y = ringHeight;
         ring.enabled = true;
         ring.transform.position = center;
         float size = Mathf.Lerp(1.7f, 0.55f, Mathf.Clamp01(t));
@@ -67,7 +69,7 @@ public sealed class Boss2Shockwave : MonoBehaviour
         crossed = false;
         canDamage = damaging;
         center = at;
-        center.y = 0.06f;
+        center.y = ringHeight;
         radius = 0.4f;
         previous = Distance();
         ring.transform.position = center;

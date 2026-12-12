@@ -96,6 +96,7 @@
     <Compile Include="Assets\Scripts\Enemy\WardenMechanism.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardEmitter.cs" />
     <Compile Include="Assets\Scripts\Combat\CoreExecution.cs" />
+    <Compile Include="Assets\Scripts\Enemy2\Boss2\Boss2SlamVfx.cs" />
     <Compile Include="Assets\Scripts\Player\ComboPresentation.cs" />
     <Compile Include="Assets\Scripts\Player\OrbitCamera.cs" />
     <Compile Include="Assets\TutorialInfo\Scripts\Readme.cs" />

@@ -130,6 +130,7 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
     public float heavyShockSpeed = 12f;
     public float heavyShockReach = 5.6f;
     public Boss2Shockwave shockwave;
+    public Boss2SlamVfx slamVfx;
 
     bool a2Triggered;
     bool bladeHit;
@@ -370,6 +371,7 @@ public class Boss2 : MonoBehaviour, IBossHudTarget
             Vector3 tip = rig ? rig.BladeTip : transform.position;
             tip.y = 0.06f;
             if (shockwave) shockwave.Release(tip, !bladeHit);
+            if (slamVfx) slamVfx.Play(tip);
             if (blade.impact)
             {
                 if (blade.impact.synth) blade.impact.synth.Play(CombatSound.Boom);
