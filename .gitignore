@@ -1,22 +1,42 @@
-[Ll]ibrary
-[Tt]emp
-[Oo]bj
-[Bb]uild
-[Bb]uilds
-[Ll]ogs
-[Uu]ser[Ss]ettings
-.vs
-.idea
-.csproj
-.sln
-.suo
-.tmp
-.user
-.userprefs
-.pidb
-.booproj
-.svd
-.pdb
-.mdb
-.opendb
-.VC.db
+# Unity Temporary and cache directories generated (restricted to the root directory)
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+
+# MemoryCaptures Folder (Performance Analysis Cache)
+/[Mm]emory[Cc]aptures/
+
+# Asset Store Cache
+/[Aa]ssets/AssetStoreTools*
+
+# IDE Configuration file
+.vs/
+.idea/
+.vscode/
+
+# Automatically generated C# project files (must be prefixed with an asterisk `*` to take effect)
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Unity3D Crash logs and installation packages generated
+sysinfo.txt
+*.apk
+*.aab
+*.unitypackage
+*.app
