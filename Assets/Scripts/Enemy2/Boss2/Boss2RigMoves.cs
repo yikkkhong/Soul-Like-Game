@@ -15,6 +15,8 @@ public partial class Boss2Rig
     [SerializeField] float thrustFinisherSag = 6f;
     [Tooltip("Extra forward pitch (degrees) while broken posture leaves the boss doubled over.")]
     [SerializeField] float poiseStaggerSag = 14f;
+    [Tooltip("Extra forward pitch (degrees) after the far rush chain spends its momentum.")]
+    [SerializeField] float farFinisherSag = 5f;
 
     [Header("Defeat")]
     [Tooltip("Final forward pitch of the whole body (degrees) when the boss collapses.")]
@@ -82,6 +84,33 @@ public partial class Boss2Rig
                 }
                 break;
 
+            case Boss2MoveId.Far_Volley:
+                switch (phase)
+                {
+                    case Boss2MovePhase.Windup: VolleyWindup(t); break;
+                    case Boss2MovePhase.Active: VolleyCast(t); break;
+                    case Boss2MovePhase.Recover: VolleyRecover(t); break;
+                }
+                break;
+
+            case Boss2MoveId.Far_RushCut:
+                switch (phase)
+                {
+                    case Boss2MovePhase.Windup: RushCutWindup(t); break;
+                    case Boss2MovePhase.Active: RushCutSlash(t); break;
+                    case Boss2MovePhase.Recover: RushCutRecover(t); break;
+                }
+                break;
+
+            case Boss2MoveId.Far_RushDirect:
+                switch (phase)
+                {
+                    case Boss2MovePhase.Windup: RushDirectWindup(t); break;
+                    case Boss2MovePhase.Active: RushDirectSlash(t); break;
+                    case Boss2MovePhase.Recover: RushDirectRecover(t); break;
+                }
+                break;
+
             case Boss2MoveId.LightCut_Finisher:
                 if (phase == Boss2MovePhase.Recover) FinisherSettle(t, lightFinisherSag);
                 break;
@@ -96,6 +125,10 @@ public partial class Boss2Rig
 
             case Boss2MoveId.PoiseBreak_Stagger:
                 if (phase == Boss2MovePhase.Recover) FinisherSettle(t, poiseStaggerSag);
+                break;
+
+            case Boss2MoveId.Far_Finisher:
+                if (phase == Boss2MovePhase.Recover) FinisherSettle(t, farFinisherSag);
                 break;
         }
     }
@@ -291,5 +324,144 @@ public partial class Boss2Rig
         p.thighR = new Vector3(-46f, 0f, 0f);
         p.shinR = new Vector3(88f, 0f, 0f);
         return p;
+    }
+
+    // Far volley: the off-hand sweeps up and out while the blade is held back,
+    // then the palm snaps forward as the swords leave the shoulder line.
+    void VolleyWindup(float t)
+    {
+        Apply(fromPose, VolleyWindupPose(), EaseOutExpo(t));
+    }
+
+    void VolleyCast(float t)
+    {
+        Apply(fromPose, VolleyCastPose(), EaseInOutExpo(t));
+    }
+
+    void VolleyRecover(float t)
+    {
+        Apply(fromPose, StancePose(), EaseOutCubic(t));
+    }
+
+    Pose VolleyWindupPose()
+    {
+        Pose p = RestPose();
+        p.bodyOffset = new Vector3(0f, 0.05f, -0.12f);
+        p.body = new Vector3(-8f, 14f, -4f);
+        p.torso = new Vector3(-5f, 12f, -3f);
+        p.head = new Vector3(4f, -18f, 2f);
+        p.skirt = new Vector3(-10f, 0f, 0f);
+        p.shoulderR = new Vector3(-8f, 0f, 12f);
+        p.shoulderL = new Vector3(6f, 0f, -16f);
+        p.armR = new Vector3(-28f, 0f, 26f);
+        p.elbowR = new Vector3(74f, 0f, 0f);
+        p.armL = new Vector3(122f, 0f, -18f);
+        p.elbowL = new Vector3(64f, 0f, 0f);
+        p.handL = new Vector3(24f, 0f, 0f);
+        p.blade = new Vector3(-0.42f, 0.34f, 0.84f).normalized;
+        p.thighL = new Vector3(-34f, 0f, 0f);
+        p.shinL = new Vector3(30f, 0f, 0f);
+        p.thighR = new Vector3(32f, 0f, 0f);
+        p.shinR = new Vector3(-30f, 0f, 0f);
+        return p;
+    }
+
+    Pose VolleyCastPose()
+    {
+        Pose p = RestPose();
+        p.bodyOffset = new Vector3(0f, -0.04f, 0.05f);
+        p.body = new Vector3(4f, -12f, 3f);
+        p.torso = new Vector3(3f, -14f, 2f);
+        p.head = new Vector3(-2f, 20f, -2f);
+        p.skirt = new Vector3(8f, 0f, 0f);
+        p.shoulderR = new Vector3(-4f, 0f, 8f);
+        p.shoulderL = new Vector3(10f, 0f, 6f);
+        p.armR = new Vector3(-20f, 0f, 34f);
+        p.elbowR = new Vector3(70f, 0f, 0f);
+        p.armL = new Vector3(86f, 0f, -8f);
+        p.elbowL = new Vector3(10f, 0f, 0f);
+        p.handL = new Vector3(18f, 0f, 0f);
+        p.blade = new Vector3(-0.30f, 0.42f, 0.86f).normalized;
+        p.thighL = new Vector3(-38f, 0f, 0f);
+        p.shinL = new Vector3(26f, 0f, 0f);
+        p.thighR = new Vector3(36f, 0f, 0f);
+        p.shinR = new Vector3(-26f, 0f, 0f);
+        return p;
+    }
+
+    // Far rush cut: deep coiled dash followed by a wide diagonal cleave.
+    void RushCutWindup(float t)
+    {
+        Apply(fromPose, RushCutWindupPose(), EaseOutExpo(t));
+    }
+
+    void RushCutSlash(float t)
+    {
+        Apply(fromPose, RushCutSlashPose(), EaseInOutExpo(t));
+    }
+
+    void RushCutRecover(float t)
+    {
+        Apply(fromPose, StancePose(), EaseOutCubic(t));
+    }
+
+    Pose RushCutWindupPose()
+    {
+        Pose p = RestPose();
+        p.bodyOffset = new Vector3(0f, -0.12f, -0.18f);
+        p.body = new Vector3(-10f, 28f, 6f);
+        p.torso = new Vector3(-8f, 26f, 5f);
+        p.head = new Vector3(10f, -46f, -4f);
+        p.skirt = new Vector3(-12f, 0f, 0f);
+        p.shoulderR = new Vector3(-8f, 0f, 10f);
+        p.shoulderL = new Vector3(4f, 0f, -8f);
+        p.armR = new Vector3(58f, 0f, 32f);
+        p.elbowR = new Vector3(96f, 0f, 0f);
+        p.armL = new Vector3(24f, 0f, -34f);
+        p.elbowL = new Vector3(74f, 0f, 0f);
+        p.blade = new Vector3(0.62f, 0.36f, -0.70f).normalized;
+        p.thighL = new Vector3(-30f, 0f, 0f);
+        p.shinL = new Vector3(34f, 0f, 0f);
+        p.thighR = new Vector3(32f, 0f, 0f);
+        p.shinR = new Vector3(-36f, 0f, 0f);
+        return p;
+    }
+
+    Pose RushCutSlashPose()
+    {
+        Pose p = RestPose();
+        p.bodyOffset = new Vector3(0f, -0.10f, 0.62f);
+        p.body = new Vector3(18f, -26f, 8f);
+        p.torso = new Vector3(10f, -22f, 6f);
+        p.head = new Vector3(-8f, 44f, -5f);
+        p.skirt = new Vector3(22f, 0f, 0f);
+        p.shoulderR = new Vector3(4f, 0f, -12f);
+        p.shoulderL = new Vector3(2f, 0f, 12f);
+        p.armR = new Vector3(-70f, 0f, -32f);
+        p.elbowR = new Vector3(12f, 0f, 0f);
+        p.armL = new Vector3(-24f, 0f, -36f);
+        p.elbowL = new Vector3(14f, 0f, 0f);
+        p.blade = new Vector3(0.12f, 0.18f, 0.97f).normalized;
+        p.thighL = new Vector3(-52f, 0f, 0f);
+        p.shinL = new Vector3(28f, 0f, 0f);
+        p.thighR = new Vector3(44f, 0f, 0f);
+        p.shinR = new Vector3(-22f, 0f, 0f);
+        return p;
+    }
+
+    // Far rush direct: tight follow-up thrust along the dash line.
+    void RushDirectWindup(float t)
+    {
+        Apply(fromPose, ThrustWindupPose(), EaseOutExpo(t));
+    }
+
+    void RushDirectSlash(float t)
+    {
+        Apply(fromPose, ThrustSlashPose(), EaseInOutExpo(t));
+    }
+
+    void RushDirectRecover(float t)
+    {
+        Apply(fromPose, StancePose(), EaseOutCubic(t));
     }
 }

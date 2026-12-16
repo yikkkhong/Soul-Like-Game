@@ -23912,6 +23912,41 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &4430844072815675797
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1913945385110036721}
+  m_Layer: 0
+  m_Name: FlyingSwords
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1913945385110036721
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4430844072815675797}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 6491467966799573667}
+  - {fileID: 3905928849319854821}
+  - {fileID: 3325799635551965465}
+  - {fileID: 1309009656070364551}
+  m_Father: {fileID: 3993939032408968667}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4451331718366600246
 GameObject:
   m_ObjectHideFlags: 0
@@ -46490,6 +46525,7 @@ Transform:
   - {fileID: 1559411804688665340}
   - {fileID: 7354558745369739734}
   - {fileID: 896940899605953943}
+  - {fileID: 1913945385110036721}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 180, z: 0}
 --- !u!136 &7918979532412254995
@@ -46566,6 +46602,20 @@ MonoBehaviour:
   bladeHitRadius: 1.19
   shockwave: {fileID: 175266335614528626}
   slamVfx: {fileID: 568714847202566157}
+  flyingSwords:
+  - {fileID: 683989033864681983}
+  - {fileID: 7303979086664640953}
+  - {fileID: 9029658953949968965}
+  - {fileID: 4702565633195210459}
+  swordCount: 3
+  swordLaunchInterval: 0.12
+  swordDamage: 10
+  swordHitstop: 0.05
+  swordSpeed: 10
+  swordTurnRate: 150
+  swordLifetime: 3.6
+  swordHitRadius: 0.45
+  swordAimHeight: 1.1
   lightSlashDamage: 12
   heavySlashDamage: 24
   reflectionDamage: 22
@@ -46596,6 +46646,8 @@ MonoBehaviour:
     hitWindowStart: 0.25
     hitWindowEnd: 0.98
     shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
     onHit: 02000000
     onWhiff: 02000000
     finisher: 3
@@ -46621,6 +46673,8 @@ MonoBehaviour:
     hitWindowStart: 0.25
     hitWindowEnd: 0.98
     shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
     onHit: 06000000
     onWhiff: 06000000
     finisher: 3
@@ -46646,6 +46700,8 @@ MonoBehaviour:
     hitWindowStart: 0.2
     hitWindowEnd: 0.95
     shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
     onHit: 
     onWhiff: 
     finisher: 3
@@ -46671,6 +46727,8 @@ MonoBehaviour:
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
     onHit: 
     onWhiff: 
     finisher: 0
@@ -46696,6 +46754,8 @@ MonoBehaviour:
     hitWindowStart: 0.5
     hitWindowEnd: 0.95
     shockwaveOnImpact: 1
+    bladeHit: 1
+    flyingSwordsOnActive: 0
     onHit: 07000000
     onWhiff: 
     finisher: 5
@@ -46721,6 +46781,8 @@ MonoBehaviour:
     hitWindowStart: 0.5
     hitWindowEnd: 0.95
     shockwaveOnImpact: 1
+    bladeHit: 1
+    flyingSwordsOnActive: 0
     onHit: 
     onWhiff: 
     finisher: 5
@@ -46746,6 +46808,8 @@ MonoBehaviour:
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
     onHit: 
     onWhiff: 
     finisher: 0
@@ -46771,6 +46835,8 @@ MonoBehaviour:
     hitWindowStart: 0.2
     hitWindowEnd: 0.85
     shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
     onHit: 
     onWhiff: 
     finisher: 9
@@ -46796,6 +46862,8 @@ MonoBehaviour:
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
     onHit: 
     onWhiff: 
     finisher: 0
@@ -46821,6 +46889,8 @@ MonoBehaviour:
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
     onHit: 
     onWhiff: 
     finisher: 0
@@ -46830,11 +46900,124 @@ MonoBehaviour:
     maxLinks: 1
     weight: 0
     cooldown: 0.35
+  - id: 11
+    slot: 0
+    band: 2
+    enabled: 1
+    windup: 0.75
+    active: 0.22
+    impact: 0
+    recover: 0.95
+    chainAt: 0.5
+    damage: 0
+    hitstop: 0
+    bladeRadiusScale: 1
+    lunge: 0
+    hitWindowStart: 1
+    hitWindowEnd: 1
+    shockwaveOnImpact: 0
+    bladeHit: 0
+    flyingSwordsOnActive: 1
+    onHit: 
+    onWhiff: 
+    finisher: 14
+    chainChance: 0
+    chainArc: 120
+    chainRange: 6
+    maxLinks: 1
+    weight: 1
+    cooldown: 4.5
+  - id: 12
+    slot: 0
+    band: 2
+    enabled: 1
+    windup: 0.6
+    active: 0.32
+    impact: 0
+    recover: 0.85
+    chainAt: 0.5
+    damage: 22
+    hitstop: 0.1
+    bladeRadiusScale: 1.3
+    lunge: 7
+    hitWindowStart: 0.2
+    hitWindowEnd: 0.92
+    shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
+    onHit: 0d000000
+    onWhiff: 
+    finisher: 14
+    chainChance: 1
+    chainArc: 120
+    chainRange: 9.5
+    maxLinks: 3
+    weight: 1
+    cooldown: 3
+  - id: 13
+    slot: 1
+    band: 2
+    enabled: 1
+    windup: 0.38
+    active: 0.2
+    impact: 0
+    recover: 0.8
+    chainAt: 0.5
+    damage: 18
+    hitstop: 0.09
+    bladeRadiusScale: 1.05
+    lunge: 3.6
+    hitWindowStart: 0.15
+    hitWindowEnd: 0.9
+    shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
+    onHit: 
+    onWhiff: 
+    finisher: 14
+    chainChance: 1
+    chainArc: 120
+    chainRange: 8
+    maxLinks: 3
+    weight: 1
+    cooldown: 2.4
+  - id: 14
+    slot: 2
+    band: 2
+    enabled: 1
+    windup: 0
+    active: 0
+    impact: 0
+    recover: 1.1
+    chainAt: 1
+    damage: 0
+    hitstop: 0
+    bladeRadiusScale: 1
+    lunge: 0
+    hitWindowStart: 0
+    hitWindowEnd: 0
+    shockwaveOnImpact: 0
+    bladeHit: 1
+    flyingSwordsOnActive: 0
+    onHit: 
+    onWhiff: 
+    finisher: 0
+    chainChance: 0
+    chainArc: 0
+    chainRange: 0
+    maxLinks: 1
+    weight: 0
+    cooldown: 0.5
   maxPoise: 120
   poiseRegenDelay: 4
   poiseRegenPerSecond: 12
   poiseBreakFinisher: 10
   defeatDuration: 1.4
+  volleyChannelWeight: 4
+  volleyBackTurnWeight: 3
+  volleyRetreatWeight: 3
+  backTurnDotMin: 0.35
+  retreatSpeedThreshold: 1.8
   logMoves: 0
 --- !u!114 &5477306173984635777
 MonoBehaviour:
@@ -46875,6 +47058,7 @@ MonoBehaviour:
   heavyFinisherSag: 8
   thrustFinisherSag: 6
   poiseStaggerSag: 14
+  farFinisherSag: 5
   defeatBodyPitch: 54
   defeatTorsoPitch: 26
 --- !u!114 &926662190782218611
@@ -60630,3 +60814,311 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1001 &38540084734301705
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1913945385110036721}
+    m_Modifications:
+    - target: {fileID: 552383777636871986, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_Name
+      value: FlyingSword_Slot_2
+      objectReference: {fileID: 0}
+    - target: {fileID: 552383777636871986, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.85
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+--- !u!4 &3905928849319854821 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+  m_PrefabInstance: {fileID: 38540084734301705}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7303979086664640953 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7337522984387919792, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+  m_PrefabInstance: {fileID: 38540084734301705}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 603b68e1543d46e4ea9d6ad00b2cb4bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Boss2FlyingSword
+--- !u!1001 &1773244788639286773
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1913945385110036721}
+    m_Modifications:
+    - target: {fileID: 552383777636871986, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_Name
+      value: FlyingSword_Slot_3
+      objectReference: {fileID: 0}
+    - target: {fileID: 552383777636871986, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 2.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+--- !u!4 &3325799635551965465 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+  m_PrefabInstance: {fileID: 1773244788639286773}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &9029658953949968965 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7337522984387919792, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+  m_PrefabInstance: {fileID: 1773244788639286773}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 603b68e1543d46e4ea9d6ad00b2cb4bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Boss2FlyingSword
+--- !u!1001 &2636506564688333163
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1913945385110036721}
+    m_Modifications:
+    - target: {fileID: 552383777636871986, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_Name
+      value: FlyingSword_Slot_4
+      objectReference: {fileID: 0}
+    - target: {fileID: 552383777636871986, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 2.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+--- !u!4 &1309009656070364551 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+  m_PrefabInstance: {fileID: 2636506564688333163}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4702565633195210459 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7337522984387919792, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+  m_PrefabInstance: {fileID: 2636506564688333163}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 603b68e1543d46e4ea9d6ad00b2cb4bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Boss2FlyingSword
+--- !u!1001 &7830099628060108367
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1913945385110036721}
+    m_Modifications:
+    - target: {fileID: 552383777636871986, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_Name
+      value: FlyingSword_Slot_1
+      objectReference: {fileID: 0}
+    - target: {fileID: 552383777636871986, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.75
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.85
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.05
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+--- !u!114 &683989033864681983 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7337522984387919792, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+  m_PrefabInstance: {fileID: 7830099628060108367}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 603b68e1543d46e4ea9d6ad00b2cb4bd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Boss2FlyingSword
+--- !u!4 &6491467966799573667 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3944108293833266412, guid: d5803639064548a46b7d058a4ee785a3, type: 3}
+  m_PrefabInstance: {fileID: 7830099628060108367}
+  m_PrefabAsset: {fileID: 0}

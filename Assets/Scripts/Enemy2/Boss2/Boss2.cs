@@ -91,11 +91,36 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     public Boss2Shockwave shockwave;
     public Boss2SlamVfx slamVfx;
 
+    [Header("Flying Swords")]
+    [Tooltip("Pre-placed sword slots under FlyingSwords; launched in order when a volley fires.")]
+    public Boss2FlyingSword[] flyingSwords;
+    [Tooltip("Number of homing swords launched per volley.")]
+    [Min(0)] public int swordCount = 3;
+    [Tooltip("Seconds between consecutive sword launches.")]
+    [Min(0f)] public float swordLaunchInterval = 0.12f;
+    [Min(0f)] public float swordDamage = 10f;
+    [Min(0f)] public float swordHitstop = 0.05f;
+    [Tooltip("Flight speed of homing swords (metres per second).")]
+    [Min(0.1f)] public float swordSpeed = 10f;
+    [Tooltip("Maximum steering rate while homing on the player (degrees per second).")]
+    [Min(0f)] public float swordTurnRate = 150f;
+    [Tooltip("Seconds before a sword that missed everything dissolves and returns to its slot.")]
+    [Min(0.1f)] public float swordLifetime = 3.6f;
+    [Min(0.05f)] public float swordHitRadius = 0.45f;
+    [Tooltip("Height above the player's feet the swords aim for.")]
+    public float swordAimHeight = 1.1f;
+
     float currentSpeed;
     float gaitPhase;
     bool hasGround;
     float groundOffset;
     float lastFloorY;
+    Vector3 lastPlayerPosition;
+    Vector3 playerVelocity;
+    bool playerMotionSampled;
+    int swordsPending;
+    float nextSwordLaunchAt;
+    int nextSwordSlot;
     readonly RaycastHit[] groundHits = new RaycastHit[8];
     readonly RaycastHit[] stepHits = new RaycastHit[8];
 
@@ -112,6 +137,10 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     float held;
     CoreBlade blade;
     CoreVitals vitals;
+    ResonanceFlask flask;
+
+    public CoreBlade PlayerBlade => blade;
+    public CoreVitals PlayerVitals => vitals;
 
     void Start()
     {
@@ -121,7 +150,10 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
         {
             blade = player.GetComponent<CoreBlade>();
             vitals = player.GetComponent<CoreVitals>();
+            flask = player.GetComponent<ResonanceFlask>();
         }
+        if (flyingSwords == null || flyingSwords.Length == 0)
+            flyingSwords = GetComponentsInChildren<Boss2FlyingSword>(true);
 
         if (rig && blade && blade.impact)
             rig.SetTrailMaterial(blade.impact.cyan);
@@ -146,6 +178,7 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
         }
         if (Defeated || !player || !blade || !vitals) return;
         if (vitals.Health <= 0f) return;
+        SamplePlayerMotion();
 
         // Hitstop advances unscaled game time; hold the animation with it so the
         // boss freezes on the frame of impact instead of sliding through it.
@@ -157,6 +190,7 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
         if (rig) rig.Drift(now);
         if (rig) rig.SetGround(hasGround ? lastFloorY : float.NegativeInfinity);
         TickPoise(now);
+        TickVolley(now);
 
         if (state == State.Idle)
         {
@@ -197,7 +231,7 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
                 if (node.lunge > 0f)
                     transform.position = Vector3.Lerp(attackFrom, attackTo, Mathf.SmoothStep(0f, 1f, h));
 
-                if (!outcomeFinal && h >= node.hitWindowStart && h <= node.hitWindowEnd)
+                if (!outcomeFinal && node.bladeHit && h >= node.hitWindowStart && h <= node.hitWindowEnd)
                 {
                     Boss2MoveOutcome result = TryBladeHit(node);
                     if (result != Boss2MoveOutcome.Pending)
@@ -259,6 +293,68 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
             float t = (now - phaseStart) / Mathf.Max(0.0001f, defeatDuration);
             rig.PlayDefeat(Mathf.Clamp01(t));
         }
+    }
+
+    // Flat player velocity for far-range trigger checks (drinking/back turned/
+    // retreating). Teleport-sized deltas are clamped so probe placements cannot
+    // poison the retreat check.
+    void SamplePlayerMotion()
+    {
+        if (!player) { playerVelocity = Vector3.zero; return; }
+        Vector3 current = player.position;
+        if (!playerMotionSampled)
+        {
+            lastPlayerPosition = current;
+            playerMotionSampled = true;
+            return;
+        }
+        float dt = Time.deltaTime;
+        if (dt > 1e-4f)
+        {
+            Vector3 delta = current - lastPlayerPosition;
+            delta.y = 0f;
+            Vector3 velocity = delta / dt;
+            if (velocity.magnitude > 25f) velocity = velocity.normalized * 25f;
+            playerVelocity = velocity;
+        }
+        lastPlayerPosition = current;
+    }
+
+    void StartVolley(float now)
+    {
+        swordsPending = Mathf.Max(0, swordCount);
+        nextSwordLaunchAt = now;
+    }
+
+    void TickVolley(float now)
+    {
+        if (swordsPending <= 0) return;
+        if (now < nextSwordLaunchAt) return;
+
+        int slots = flyingSwords != null ? flyingSwords.Length : 0;
+        if (slots > 0 && player)
+        {
+            for (int attempt = 0; attempt < slots; attempt++)
+            {
+                int index = (nextSwordSlot + attempt) % slots;
+                Boss2FlyingSword slot = flyingSwords[index];
+                if (!slot || slot.InFlight) continue;
+                slot.gameObject.SetActive(true);
+                slot.Launch(this, player.position + Vector3.up * swordAimHeight);
+                nextSwordSlot = (index + 1) % slots;
+                break;
+            }
+        }
+        swordsPending--;
+        nextSwordLaunchAt = now + Mathf.Max(0f, swordLaunchInterval);
+    }
+
+    void CancelVolley()
+    {
+        swordsPending = 0;
+        if (flyingSwords == null) return;
+        for (int i = 0; i < flyingSwords.Length; i++)
+            if (flyingSwords[i]) flyingSwords[i].Cancel();
     }
 
     float FaceRate

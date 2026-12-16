@@ -15,7 +15,11 @@ public enum Boss2MoveId
     HeavyCleave_Charged,
     MidThrust_Opener,
     MidThrust_Finisher,
-    PoiseBreak_Stagger
+    PoiseBreak_Stagger,
+    Far_Volley,
+    Far_RushCut,
+    Far_RushDirect,
+    Far_Finisher
 }
 
 public enum Boss2MoveSlot { Opener, FollowUp, Finisher }
@@ -53,6 +57,10 @@ public class Boss2MoveNode
     [Range(0f, 1f)] public float hitWindowEnd = 0.98f;
     [Tooltip("Charges the ground shockwave during Windup and releases it on Impact.")]
     public bool shockwaveOnImpact = false;
+    [Tooltip("Whether this node checks the player blade hit window during Active.")]
+    public bool bladeHit = true;
+    [Tooltip("Starts a homing flying-sword volley as this node enters Active.")]
+    public bool flyingSwordsOnActive = false;
 
     [Header("Derivation")]
     [Tooltip("Follow-ups allowed after the swing connects.")]
@@ -115,6 +123,18 @@ public partial class Boss2
     [Header("Move Tree / Defeat")]
     [Tooltip("Seconds the collapse wrap-up plays after health reaches zero.")]
     [Min(0.1f)] public float defeatDuration = 1.4f;
+
+    [Header("Move Tree / Far Triggers")]
+    [Tooltip("Weight multiplier for Far_Volley while the player is channelling the Resonance Flask.")]
+    [Min(0f)] public float volleyChannelWeight = 4f;
+    [Tooltip("Weight multiplier for Far_Volley while the player has their back turned to the boss.")]
+    [Min(0f)] public float volleyBackTurnWeight = 3f;
+    [Tooltip("Weight multiplier for Far_Volley while the player is retreating from the boss.")]
+    [Min(0f)] public float volleyRetreatWeight = 3f;
+    [Tooltip("Dot(player.forward, boss->player) above which the player counts as back-turned.")]
+    [Range(-1f, 1f)] public float backTurnDotMin = 0.35f;
+    [Tooltip("Outward speed (m/s) above which the player counts as retreating.")]
+    [Min(0f)] public float retreatSpeedThreshold = 1.8f;
 
     [Header("Move Tree / Debug")]
     [Tooltip("Logs every node, phase and chain decision to the console.")]
@@ -275,6 +295,54 @@ public partial class Boss2
                 finisher = Boss2MoveId.None,
                 chainChance = 0f, chainArc = 0f, chainRange = 0f, maxLinks = 1,
                 weight = 0f, cooldown = 0.35f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.Far_Volley, slot = Boss2MoveSlot.Opener, band = Boss2Band.Far,
+                windup = 0.75f, active = 0.22f, impact = 0f, recover = 0.95f, chainAt = 0.5f,
+                damage = 0f, hitstop = 0f, bladeRadiusScale = 1f, lunge = 0f,
+                hitWindowStart = 1f, hitWindowEnd = 1f, bladeHit = false, flyingSwordsOnActive = true,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.Far_Finisher,
+                chainChance = 0f, chainArc = 120f, chainRange = 6f, maxLinks = 1,
+                weight = 1f, cooldown = 4.5f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.Far_RushCut, slot = Boss2MoveSlot.Opener, band = Boss2Band.Far,
+                windup = 0.60f, active = 0.32f, impact = 0f, recover = 0.85f, chainAt = 0.5f,
+                damage = 22f, hitstop = 0.10f, bladeRadiusScale = 1.3f, lunge = 7.0f,
+                hitWindowStart = 0.20f, hitWindowEnd = 0.92f,
+                onHit = new[] { Boss2MoveId.Far_RushDirect },
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.Far_Finisher,
+                chainChance = 1f, chainArc = 120f, chainRange = 9.5f, maxLinks = 3,
+                weight = 1f, cooldown = 3.0f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.Far_RushDirect, slot = Boss2MoveSlot.FollowUp, band = Boss2Band.Far,
+                windup = 0.38f, active = 0.20f, impact = 0f, recover = 0.80f, chainAt = 0.5f,
+                damage = 18f, hitstop = 0.09f, bladeRadiusScale = 1.05f, lunge = 3.6f,
+                hitWindowStart = 0.15f, hitWindowEnd = 0.90f,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.Far_Finisher,
+                chainChance = 1f, chainArc = 120f, chainRange = 8f, maxLinks = 3,
+                weight = 1f, cooldown = 2.4f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.Far_Finisher, slot = Boss2MoveSlot.Finisher, band = Boss2Band.Far,
+                windup = 0f, active = 0f, impact = 0f, recover = 1.1f, chainAt = 1f,
+                damage = 0f, hitstop = 0f, bladeRadiusScale = 1f, lunge = 0f,
+                hitWindowStart = 0f, hitWindowEnd = 0f,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.None,
+                chainChance = 0f, chainArc = 0f, chainRange = 0f, maxLinks = 1,
+                weight = 0f, cooldown = 0.5f
             }
         };
     }
@@ -357,9 +425,10 @@ public partial class Boss2
             if (n.slot != Boss2MoveSlot.Opener) continue;
             if (n.band != band) continue;
             if (now < nodeReadyAt[i]) continue;
-            if (n.weight <= 0f) continue;
+            float weight = CandidateWeight(n);
+            if (weight <= 0f) continue;
             pickBuffer.Add(n);
-            total += n.weight;
+            total += weight;
         }
         if (pickBuffer.Count == 0 || total <= 0f) return false;
 
@@ -371,7 +440,7 @@ public partial class Boss2
             {
                 if (pickBuffer[i].id == lastPickedId)
                 {
-                    total -= pickBuffer[i].weight;
+                    total -= CandidateWeight(pickBuffer[i]);
                     pickBuffer.RemoveAt(i);
                 }
             }
@@ -385,7 +454,7 @@ public partial class Boss2
         float roll = UnityEngine.Random.value * total;
         for (int i = 0; i < pickBuffer.Count; i++)
         {
-            roll -= pickBuffer[i].weight;
+            roll -= CandidateWeight(pickBuffer[i]);
             if (roll <= 0f)
             {
                 picked = pickBuffer[i];
@@ -396,6 +465,37 @@ public partial class Boss2
         picked = pickBuffer[pickBuffer.Count - 1];
         pickBuffer.Clear();
         return true;
+    }
+
+    // Far_Volley gets situational weight when the player is drinking, showing
+    // their back, or backing away. All multipliers live on Boss2's Inspector.
+    float CandidateWeight(Boss2MoveNode node)
+    {
+        float weight = node.weight;
+        if (node.id == Boss2MoveId.Far_Volley) weight *= FarVolleyMultiplier();
+        return Mathf.Max(0f, weight);
+    }
+
+    float FarVolleyMultiplier()
+    {
+        if (!player) return 1f;
+        float multiplier = 1f;
+        if (flask && flask.Channeling)
+            multiplier *= Mathf.Max(0f, volleyChannelWeight);
+
+        Vector3 toPlayer = player.position - transform.position;
+        toPlayer.y = 0f;
+        if (toPlayer.sqrMagnitude > 1e-4f)
+        {
+            Vector3 dir = toPlayer.normalized;
+            Vector3 facing = player.forward;
+            facing.y = 0f;
+            if (facing.sqrMagnitude > 1e-4f && Vector3.Dot(facing.normalized, dir) > backTurnDotMin)
+                multiplier *= Mathf.Max(0f, volleyBackTurnWeight);
+            if (Vector3.Dot(playerVelocity, dir) > retreatSpeedThreshold)
+                multiplier *= Mathf.Max(0f, volleyRetreatWeight);
+        }
+        return multiplier;
     }
 
     // True while the player is still inside this node's front cone and reach.
@@ -501,6 +601,8 @@ public partial class Boss2
                 if (!Blocked(fwd, node.lunge, out _))
                     attackTo = attackFrom + fwd * node.lunge;
             }
+            if (node != null && node.flyingSwordsOnActive)
+                StartVolley(now);
         }
         else if (rig)
         {
@@ -570,6 +672,7 @@ public partial class Boss2
 
         if (state == State.Move && currentNode != null) MarkReady(currentNode, now);
         if (shockwave) shockwave.Cancel();
+        CancelVolley();
         if (logMoves)
             Debug.Log(string.Format("[Boss2] {0:F2} poise break -> {1}", now, stagger.id));
         EnterNode(stagger, now, false);
@@ -678,5 +781,6 @@ public partial class Boss2
             rig.TrailOff();
         }
         if (shockwave) shockwave.Cancel();
+        CancelVolley();
     }
 }
