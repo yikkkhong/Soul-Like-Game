@@ -326,8 +326,22 @@ public partial class Boss2Rig
         return p;
     }
 
-    // Far volley: the off-hand sweeps up and out while the blade is held back,
-    // then the palm snaps forward as the swords leave the shoulder line.
+    // Far volley: the off-hand draws back by the head while the blade is held
+    // low, then whips forward once per sword. Timing is fed from Boss2 so every
+    // release lands on the same beat the sword leaves the hand.
+    int volleyThrows = 3;
+    float volleyActiveDuration = 0.92f;
+    float volleyLead = 0.08f;
+    float volleyInterval = 0.34f;
+
+    public void SetVolleyTiming(int throws, float activeDuration, float lead, float interval)
+    {
+        volleyThrows = Mathf.Max(1, throws);
+        volleyActiveDuration = Mathf.Max(0.01f, activeDuration);
+        volleyLead = Mathf.Max(0.001f, lead);
+        volleyInterval = Mathf.Max(0.05f, interval);
+    }
+
     void VolleyWindup(float t)
     {
         Apply(fromPose, VolleyWindupPose(), EaseOutExpo(t));
@@ -335,7 +349,34 @@ public partial class Boss2Rig
 
     void VolleyCast(float t)
     {
-        Apply(fromPose, VolleyCastPose(), EaseInOutExpo(t));
+        int throws = Mathf.Max(1, volleyThrows);
+        float elapsed = Mathf.Clamp01(t) * volleyActiveDuration;
+        float lead = volleyLead;
+        float interval = volleyInterval;
+        float lastThrow = lead + (throws - 1) * interval;
+        Pose coil = VolleyWindupPose();
+        Pose cast = VolleyCastPose();
+        Pose pose;
+        if (elapsed <= lead)
+        {
+            float u = Mathf.Clamp01(elapsed / lead);
+            pose = Blend(coil, cast, u * u);
+        }
+        else if (elapsed >= lastThrow)
+        {
+            pose = cast;
+        }
+        else
+        {
+            int prev = Mathf.FloorToInt((elapsed - lead) / interval);
+            float since = elapsed - (lead + prev * interval);
+            float u = since / interval;
+            if (u < 0.62f)
+                pose = Blend(cast, coil, EaseOutCubic(u / 0.62f));
+            else
+                pose = Blend(coil, cast, EaseInOutExpo((u - 0.62f) / 0.38f));
+        }
+        Apply(fromPose, pose, 1f);
     }
 
     void VolleyRecover(float t)
@@ -346,19 +387,19 @@ public partial class Boss2Rig
     Pose VolleyWindupPose()
     {
         Pose p = RestPose();
-        p.bodyOffset = new Vector3(0f, 0.05f, -0.12f);
-        p.body = new Vector3(-8f, 14f, -4f);
-        p.torso = new Vector3(-5f, 12f, -3f);
-        p.head = new Vector3(4f, -18f, 2f);
+        p.bodyOffset = new Vector3(0f, 0.05f, -0.14f);
+        p.body = new Vector3(-9f, 22f, -5f);
+        p.torso = new Vector3(-6f, 18f, -4f);
+        p.head = new Vector3(5f, -28f, 3f);
         p.skirt = new Vector3(-10f, 0f, 0f);
         p.shoulderR = new Vector3(-8f, 0f, 12f);
-        p.shoulderL = new Vector3(6f, 0f, -16f);
-        p.armR = new Vector3(-28f, 0f, 26f);
-        p.elbowR = new Vector3(74f, 0f, 0f);
-        p.armL = new Vector3(122f, 0f, -18f);
-        p.elbowL = new Vector3(64f, 0f, 0f);
-        p.handL = new Vector3(24f, 0f, 0f);
-        p.blade = new Vector3(-0.42f, 0.34f, 0.84f).normalized;
+        p.shoulderL = new Vector3(8f, 0f, 16f);
+        p.armR = new Vector3(-30f, 0f, 26f);
+        p.elbowR = new Vector3(76f, 0f, 0f);
+        p.armL = new Vector3(132f, 0f, 24f);
+        p.elbowL = new Vector3(104f, 0f, 0f);
+        p.handL = new Vector3(-16f, 0f, 0f);
+        p.blade = new Vector3(-0.46f, 0.32f, 0.83f).normalized;
         p.thighL = new Vector3(-34f, 0f, 0f);
         p.shinL = new Vector3(30f, 0f, 0f);
         p.thighR = new Vector3(32f, 0f, 0f);
@@ -369,19 +410,19 @@ public partial class Boss2Rig
     Pose VolleyCastPose()
     {
         Pose p = RestPose();
-        p.bodyOffset = new Vector3(0f, -0.04f, 0.05f);
-        p.body = new Vector3(4f, -12f, 3f);
-        p.torso = new Vector3(3f, -14f, 2f);
-        p.head = new Vector3(-2f, 20f, -2f);
-        p.skirt = new Vector3(8f, 0f, 0f);
+        p.bodyOffset = new Vector3(0f, -0.04f, 0.10f);
+        p.body = new Vector3(8f, -20f, 5f);
+        p.torso = new Vector3(6f, -18f, 4f);
+        p.head = new Vector3(-4f, 28f, -3f);
+        p.skirt = new Vector3(10f, 0f, 0f);
         p.shoulderR = new Vector3(-4f, 0f, 8f);
-        p.shoulderL = new Vector3(10f, 0f, 6f);
-        p.armR = new Vector3(-20f, 0f, 34f);
+        p.shoulderL = new Vector3(10f, 0f, -8f);
+        p.armR = new Vector3(-22f, 0f, 34f);
         p.elbowR = new Vector3(70f, 0f, 0f);
-        p.armL = new Vector3(86f, 0f, -8f);
-        p.elbowL = new Vector3(10f, 0f, 0f);
-        p.handL = new Vector3(18f, 0f, 0f);
-        p.blade = new Vector3(-0.30f, 0.42f, 0.86f).normalized;
+        p.armL = new Vector3(78f, 0f, -22f);
+        p.elbowL = new Vector3(6f, 0f, 0f);
+        p.handL = new Vector3(16f, 0f, 0f);
+        p.blade = new Vector3(-0.28f, 0.44f, 0.85f).normalized;
         p.thighL = new Vector3(-38f, 0f, 0f);
         p.shinL = new Vector3(26f, 0f, 0f);
         p.thighR = new Vector3(36f, 0f, 0f);

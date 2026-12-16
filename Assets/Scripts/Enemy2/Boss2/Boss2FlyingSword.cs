@@ -42,7 +42,7 @@ public sealed class Boss2FlyingSword : MonoBehaviour
         homeCaptured = true;
     }
 
-    public void Launch(Boss2 source, Vector3 aimPoint)
+    public void Launch(Boss2 source, Vector3 origin, Vector3 aimPoint)
     {
         CaptureHome();
         owner = source;
@@ -51,7 +51,8 @@ public sealed class Boss2FlyingSword : MonoBehaviour
 
         // Detach so boss movement/rotation never drags an in-flight sword.
         transform.SetParent(null, true);
-        Vector3 to = aimPoint - transform.position;
+        transform.position = origin;
+        Vector3 to = aimPoint - origin;
         heading = to.sqrMagnitude > 1e-5f ? to.normalized : transform.forward;
         transform.rotation = Quaternion.LookRotation(heading, Vector3.up);
         SetVisible(true);

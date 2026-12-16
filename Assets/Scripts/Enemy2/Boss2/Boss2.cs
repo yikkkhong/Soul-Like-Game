@@ -92,21 +92,29 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     public Boss2SlamVfx slamVfx;
 
     [Header("Flying Swords")]
-    [Tooltip("Pre-placed sword slots under FlyingSwords; launched in order when a volley fires.")]
+    [Tooltip("Pre-placed sword slots under FlyingSwords; launched one by one from the off-hand.")]
     public Boss2FlyingSword[] flyingSwords;
-    [Tooltip("Number of homing swords launched per volley.")]
-    [Min(0)] public int swordCount = 3;
-    [Tooltip("Seconds between consecutive sword launches.")]
-    [Min(0f)] public float swordLaunchInterval = 0.12f;
+    [Tooltip("Minimum number of swords thrown in one volley (chosen randomly each cast).")]
+    [Min(0)] public int swordCountMin = 2;
+    [Tooltip("Maximum number of swords thrown in one volley (chosen randomly each cast).")]
+    [Min(0)] public int swordCountMax = 3;
+    [Tooltip("Seconds between consecutive sword throws.")]
+    [Min(0.05f)] public float swordThrowInterval = 0.34f;
+    [Tooltip("Seconds from the start of Active until the first sword leaves the hand.")]
+    [Min(0f)] public float swordThrowLead = 0.08f;
+    [Tooltip("Seconds held after the last throw before the boss starts recovering.")]
+    [Min(0f)] public float swordFollowThrough = 0.16f;
+    [Tooltip("Flat distance below which the player counts as closing in: remaining throws stop immediately.")]
+    [Min(0f)] public float swordStopDistance = 4.8f;
     [Min(0f)] public float swordDamage = 10f;
     [Min(0f)] public float swordHitstop = 0.05f;
-    [Tooltip("Flight speed of homing swords (metres per second).")]
-    [Min(0.1f)] public float swordSpeed = 10f;
-    [Tooltip("Maximum steering rate while homing on the player (degrees per second).")]
-    [Min(0f)] public float swordTurnRate = 150f;
+    [Tooltip("Flight speed of thrown swords (metres per second).")]
+    [Min(0.1f)] public float swordSpeed = 22f;
+    [Tooltip("Maximum steering rate while flying toward the player (degrees per second).")]
+    [Min(0f)] public float swordTurnRate = 60f;
     [Tooltip("Seconds before a sword that missed everything dissolves and returns to its slot.")]
-    [Min(0.1f)] public float swordLifetime = 3.6f;
-    [Min(0.05f)] public float swordHitRadius = 0.45f;
+    [Min(0.1f)] public float swordLifetime = 2.5f;
+    [Min(0.05f)] public float swordHitRadius = 0.5f;
     [Tooltip("Height above the player's feet the swords aim for.")]
     public float swordAimHeight = 1.1f;
 
@@ -118,8 +126,10 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     Vector3 lastPlayerPosition;
     Vector3 playerVelocity;
     bool playerMotionSampled;
+    int swordsTotal;
     int swordsPending;
     float nextSwordLaunchAt;
+    float volleyStopAt = float.PositiveInfinity;
     int nextSwordSlot;
     readonly RaycastHit[] groundHits = new RaycastHit[8];
     readonly RaycastHit[] stepHits = new RaycastHit[8];
@@ -190,7 +200,6 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
         if (rig) rig.Drift(now);
         if (rig) rig.SetGround(hasGround ? lastFloorY : float.NegativeInfinity);
         TickPoise(now);
-        TickVolley(now);
 
         if (state == State.Idle)
         {
@@ -226,8 +235,25 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
 
             case Boss2MovePhase.Active:
             {
+                if (node.flyingSwordsOnActive && now >= volleyStopAt)
+                {
+                    EnterPhase(Boss2MovePhase.Recover, now);
+                    break;
+                }
+
                 float h = Mathf.Clamp01(t / Mathf.Max(0.0001f, node.active));
                 if (rig) rig.PlayMove(node.id, phase, h);
+                if (node.flyingSwordsOnActive)
+                {
+                    // Throws tick after the pose update so the sword leaves
+                    // from the off-hand at its release pose.
+                    TickVolley(now);
+                    if (now >= volleyStopAt)
+                    {
+                        EnterPhase(Boss2MovePhase.Recover, now);
+                        break;
+                    }
+                }
                 if (node.lunge > 0f)
                     transform.position = Vector3.Lerp(attackFrom, attackTo, Mathf.SmoothStep(0f, 1f, h));
 
@@ -322,14 +348,34 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
 
     void StartVolley(float now)
     {
-        swordsPending = Mathf.Max(0, swordCount);
-        nextSwordLaunchAt = now;
+        int lo = Mathf.Max(0, swordCountMin);
+        int hi = Mathf.Max(lo, swordCountMax);
+        swordsTotal = lo == hi ? lo : UnityEngine.Random.Range(lo, hi + 1);
+        swordsPending = swordsTotal;
+        nextSwordLaunchAt = now + Mathf.Max(0f, swordThrowLead);
+        volleyStopAt = swordsTotal > 0
+            ? float.PositiveInfinity
+            : now + Mathf.Max(0f, swordFollowThrough);
     }
 
     void TickVolley(float now)
     {
         if (swordsPending <= 0) return;
+
+        // Closing in shuts the volley down: no more swords, even if only the
+        // first throw has left the hand. Swords already airborne keep flying.
+        if (player && FlatDistance() < swordStopDistance)
+        {
+            swordsPending = 0;
+            volleyStopAt = now;
+            return;
+        }
         if (now < nextSwordLaunchAt) return;
+
+        Vector3 origin = rig && rig.handL
+            ? rig.handL.position
+            : transform.position + Vector3.up * swordAimHeight + transform.forward * 0.8f;
+        Vector3 aimPoint = player ? player.position + Vector3.up * swordAimHeight : origin + transform.forward;
 
         int slots = flyingSwords != null ? flyingSwords.Length : 0;
         if (slots > 0 && player)
@@ -340,18 +386,21 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
                 Boss2FlyingSword slot = flyingSwords[index];
                 if (!slot || slot.InFlight) continue;
                 slot.gameObject.SetActive(true);
-                slot.Launch(this, player.position + Vector3.up * swordAimHeight);
+                slot.Launch(this, origin, aimPoint);
                 nextSwordSlot = (index + 1) % slots;
                 break;
             }
         }
         swordsPending--;
-        nextSwordLaunchAt = now + Mathf.Max(0f, swordLaunchInterval);
+        nextSwordLaunchAt = now + Mathf.Max(0.05f, swordThrowInterval);
+        if (swordsPending <= 0)
+            volleyStopAt = now + Mathf.Max(0f, swordFollowThrough);
     }
 
     void CancelVolley()
     {
         swordsPending = 0;
+        volleyStopAt = float.PositiveInfinity;
         if (flyingSwords == null) return;
         for (int i = 0; i < flyingSwords.Length; i++)
             if (flyingSwords[i]) flyingSwords[i].Cancel();

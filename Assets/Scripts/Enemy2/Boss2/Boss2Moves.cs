@@ -53,6 +53,10 @@ public class Boss2MoveNode
     [Tooltip("Multiplier on Boss2.bladeHitRadius while this node is swinging.")]
     [Min(0.01f)] public float bladeRadiusScale = 1f;
     [Min(0f)] public float lunge = 0f;
+    [Tooltip("Aims the lunge at the player and shortens it to stop lungeStopDistance short of them.")]
+    public bool lungeAtPlayer = false;
+    [Tooltip("Flat distance from the player at which an aimed lunge stops (metres).")]
+    [Min(0f)] public float lungeStopDistance = 1.8f;
     [Range(0f, 1f)] public float hitWindowStart = 0.25f;
     [Range(0f, 1f)] public float hitWindowEnd = 0.98f;
     [Tooltip("Charges the ground shockwave during Windup and releases it on Impact.")]
@@ -130,7 +134,7 @@ public partial class Boss2
     [Tooltip("Weight multiplier for Far_Volley while the player has their back turned to the boss.")]
     [Min(0f)] public float volleyBackTurnWeight = 3f;
     [Tooltip("Weight multiplier for Far_Volley while the player is retreating from the boss.")]
-    [Min(0f)] public float volleyRetreatWeight = 3f;
+    [Min(0f)] public float volleyRetreatWeight = 1.5f;
     [Tooltip("Dot(player.forward, boss->player) above which the player counts as back-turned.")]
     [Range(-1f, 1f)] public float backTurnDotMin = 0.35f;
     [Tooltip("Outward speed (m/s) above which the player counts as retreating.")]
@@ -299,21 +303,23 @@ public partial class Boss2
             new Boss2MoveNode
             {
                 id = Boss2MoveId.Far_Volley, slot = Boss2MoveSlot.Opener, band = Boss2Band.Far,
-                windup = 0.75f, active = 0.22f, impact = 0f, recover = 0.95f, chainAt = 0.5f,
+                windup = 0.70f, active = 0.92f, impact = 0f, recover = 0.95f, chainAt = 0.5f,
                 damage = 0f, hitstop = 0f, bladeRadiusScale = 1f, lunge = 0f,
+                lungeAtPlayer = false, lungeStopDistance = 1.8f,
                 hitWindowStart = 1f, hitWindowEnd = 1f, bladeHit = false, flyingSwordsOnActive = true,
                 onHit = new Boss2MoveId[0],
                 onWhiff = new Boss2MoveId[0],
                 finisher = Boss2MoveId.Far_Finisher,
                 chainChance = 0f, chainArc = 120f, chainRange = 6f, maxLinks = 1,
-                weight = 1f, cooldown = 4.5f
+                weight = 0.3f, cooldown = 8.0f
             },
             new Boss2MoveNode
             {
                 id = Boss2MoveId.Far_RushCut, slot = Boss2MoveSlot.Opener, band = Boss2Band.Far,
-                windup = 0.60f, active = 0.32f, impact = 0f, recover = 0.85f, chainAt = 0.5f,
-                damage = 22f, hitstop = 0.10f, bladeRadiusScale = 1.3f, lunge = 7.0f,
-                hitWindowStart = 0.20f, hitWindowEnd = 0.92f,
+                windup = 0.55f, active = 0.36f, impact = 0f, recover = 0.85f, chainAt = 0.5f,
+                damage = 22f, hitstop = 0.10f, bladeRadiusScale = 1.3f, lunge = 12.5f,
+                lungeAtPlayer = true, lungeStopDistance = 2.4f,
+                hitWindowStart = 0.15f, hitWindowEnd = 0.95f,
                 onHit = new[] { Boss2MoveId.Far_RushDirect },
                 onWhiff = new Boss2MoveId[0],
                 finisher = Boss2MoveId.Far_Finisher,
@@ -323,9 +329,10 @@ public partial class Boss2
             new Boss2MoveNode
             {
                 id = Boss2MoveId.Far_RushDirect, slot = Boss2MoveSlot.FollowUp, band = Boss2Band.Far,
-                windup = 0.38f, active = 0.20f, impact = 0f, recover = 0.80f, chainAt = 0.5f,
-                damage = 18f, hitstop = 0.09f, bladeRadiusScale = 1.05f, lunge = 3.6f,
-                hitWindowStart = 0.15f, hitWindowEnd = 0.90f,
+                windup = 0.36f, active = 0.24f, impact = 0f, recover = 0.80f, chainAt = 0.5f,
+                damage = 18f, hitstop = 0.09f, bladeRadiusScale = 1.05f, lunge = 8.0f,
+                lungeAtPlayer = true, lungeStopDistance = 2.0f,
+                hitWindowStart = 0.12f, hitWindowEnd = 0.92f,
                 onHit = new Boss2MoveId[0],
                 onWhiff = new Boss2MoveId[0],
                 finisher = Boss2MoveId.Far_Finisher,
@@ -594,15 +601,47 @@ public partial class Boss2
             attackTo = attackFrom;
             if (node != null && node.lunge > 0f)
             {
-                Vector3 fwd = transform.forward;
-                fwd.y = 0f;
-                if (fwd.sqrMagnitude < 1e-5f) fwd = Vector3.forward;
-                fwd.Normalize();
-                if (!Blocked(fwd, node.lunge, out _))
-                    attackTo = attackFrom + fwd * node.lunge;
+                Vector3 fwd;
+                float dash = node.lunge;
+                if (node.lungeAtPlayer && player)
+                {
+                    // Far rush tracks the player through windup and then picks
+                    // the exact dash line on release, shortening the travel so
+                    // it always closes to lungeStopDistance instead of whiffing
+                    // short at max range.
+                    Vector3 toPlayer = player.position - transform.position;
+                    toPlayer.y = 0f;
+                    float flat = toPlayer.magnitude;
+                    if (flat > 1e-4f)
+                    {
+                        fwd = toPlayer / flat;
+                        dash = Mathf.Min(node.lunge, Mathf.Max(0f, flat - Mathf.Max(0f, node.lungeStopDistance)));
+                        transform.rotation = Quaternion.LookRotation(fwd, Vector3.up);
+                    }
+                    else
+                    {
+                        fwd = transform.forward;
+                        fwd.y = 0f;
+                        if (fwd.sqrMagnitude < 1e-5f) fwd = Vector3.forward;
+                        fwd.Normalize();
+                        dash = 0f;
+                    }
+                }
+                else
+                {
+                    fwd = transform.forward;
+                    fwd.y = 0f;
+                    if (fwd.sqrMagnitude < 1e-5f) fwd = Vector3.forward;
+                    fwd.Normalize();
+                }
+                if (dash > 0.001f && !Blocked(fwd, dash, out _))
+                    attackTo = attackFrom + fwd * dash;
             }
             if (node != null && node.flyingSwordsOnActive)
+            {
                 StartVolley(now);
+                if (rig) rig.SetVolleyTiming(swordsTotal, node.active, swordThrowLead, swordThrowInterval);
+            }
         }
         else if (rig)
         {
