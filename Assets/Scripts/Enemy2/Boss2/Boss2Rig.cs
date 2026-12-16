@@ -5,7 +5,7 @@
 // elbows and the wrist that carries the sword. Poses are captured on every
 // state change and blended from the pose actually on screen, so chains and
 // recoveries never snap back to rest.
-public class Boss2Rig : MonoBehaviour
+public partial class Boss2Rig : MonoBehaviour
 {
     [Header("Joints")]
     public Transform body, torso, head, skirt, halo, sword;

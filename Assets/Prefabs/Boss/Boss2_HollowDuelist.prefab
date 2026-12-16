@@ -46563,41 +46563,144 @@ MonoBehaviour:
   chestBreathAmount: 1.2
   chestBreathRate: 2.4
   locomotionBlend: 0.2
-  probeRange: 5.3199997
-  probeWindup: 0.55
-  probeActive: 0.14
-  probeRecover: 0.38
-  probeDamage: 12
-  probeCooldown: 0.7
-  probeA2Windup: 0.3
-  probeA2Active: 0.14
-  probeA2Recover: 0.55
-  probeA2Damage: 14
-  probeA2Cooldown: 0.9
-  probeA2Trigger: 0.5
-  hitWindowStart: 0.25
-  hitWindowEnd: 0.98
   bladeHitRadius: 1.19
-  probeHitstop: 0.07
-  probeA2Hitstop: 0.09
-  heavyRange: 9.099999
-  heavyWindup: 1.15
-  heavyActive: 0.2
-  heavyImpact: 0.35
-  heavyRecover: 0.85
-  heavyDamage: 26
-  heavyHitstop: 0.11
-  heavyCooldown: 1.8
-  heavyLunge: 2.1
-  heavyShockDamage: 16
-  heavyShockSpeed: 16.8
-  heavyShockReach: 7.8399997
   shockwave: {fileID: 175266335614528626}
   slamVfx: {fileID: 568714847202566157}
   lightSlashDamage: 12
   heavySlashDamage: 24
   reflectionDamage: 22
   debrisDamage: 18
+  meleeBandMax: 5.32
+  midBandMax: 9.1
+  bandHysteresis: 0.25
+  idleTurnRate: 8
+  attackTurnRate: 3
+  finisherTurnRate: 1.5
+  parryAbortsChain: 1
+  openingDelay: 1
+  antiRepeat: 1
+  nodes:
+  - id: 1
+    slot: 0
+    band: 0
+    enabled: 1
+    windup: 0.55
+    active: 0.14
+    impact: 0
+    recover: 0.38
+    chainAt: 0.5
+    damage: 12
+    hitstop: 0.07
+    bladeRadiusScale: 1
+    lunge: 0
+    hitWindowStart: 0.25
+    hitWindowEnd: 0.98
+    onHit: 02000000
+    onWhiff: 02000000
+    finisher: 3
+    chainChance: 1
+    chainArc: 120
+    chainRange: 5.6
+    maxLinks: 3
+    weight: 1
+    cooldown: 0.7
+  - id: 2
+    slot: 1
+    band: 0
+    enabled: 1
+    windup: 0.3
+    active: 0.14
+    impact: 0
+    recover: 0.55
+    chainAt: 0.5
+    damage: 14
+    hitstop: 0.09
+    bladeRadiusScale: 1
+    lunge: 0
+    hitWindowStart: 0.25
+    hitWindowEnd: 0.98
+    onHit: 
+    onWhiff: 
+    finisher: 3
+    chainChance: 1
+    chainArc: 120
+    chainRange: 5.6
+    maxLinks: 3
+    weight: 1
+    cooldown: 0.9
+  - id: 3
+    slot: 2
+    band: 0
+    enabled: 1
+    windup: 0
+    active: 0
+    impact: 0
+    recover: 1.05
+    chainAt: 1
+    damage: 0
+    hitstop: 0
+    bladeRadiusScale: 1
+    lunge: 0
+    hitWindowStart: 0
+    hitWindowEnd: 0
+    onHit: 
+    onWhiff: 
+    finisher: 0
+    chainChance: 0
+    chainArc: 0
+    chainRange: 0
+    maxLinks: 1
+    weight: 0
+    cooldown: 0.45
+  - id: 4
+    slot: 0
+    band: 1
+    enabled: 1
+    windup: 1.15
+    active: 0.2
+    impact: 0.35
+    recover: 0.85
+    chainAt: 0.5
+    damage: 26
+    hitstop: 0.11
+    bladeRadiusScale: 1.3
+    lunge: 2.1
+    hitWindowStart: 0.5
+    hitWindowEnd: 0.95
+    onHit: 
+    onWhiff: 
+    finisher: 5
+    chainChance: 1
+    chainArc: 120
+    chainRange: 9
+    maxLinks: 3
+    weight: 1
+    cooldown: 1.8
+  - id: 5
+    slot: 2
+    band: 1
+    enabled: 1
+    windup: 0
+    active: 0
+    impact: 0
+    recover: 1.25
+    chainAt: 1
+    damage: 0
+    hitstop: 0
+    bladeRadiusScale: 1
+    lunge: 0
+    hitWindowStart: 0
+    hitWindowEnd: 0
+    onHit: 
+    onWhiff: 
+    finisher: 0
+    chainChance: 0
+    chainArc: 0
+    chainRange: 0
+    maxLinks: 1
+    weight: 0
+    cooldown: 0.6
+  logMoves: 0
 --- !u!114 &5477306173984635777
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -46633,6 +46736,8 @@ MonoBehaviour:
   shinR: {fileID: 5655953109005011642}
   footL: {fileID: 6239242862452259648}
   footR: {fileID: 8874228210644813070}
+  lightFinisherSag: 4
+  heavyFinisherSag: 8
 --- !u!114 &926662190782218611
 MonoBehaviour:
   m_ObjectHideFlags: 0

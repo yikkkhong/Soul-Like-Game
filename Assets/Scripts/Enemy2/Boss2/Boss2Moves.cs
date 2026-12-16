@@ -1,0 +1,552 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Soul;
+
+public enum Boss2MoveId
+{
+    None = 0,
+    LightCut_Opener,
+    LightCut_FollowUp,
+    LightCut_Finisher,
+    HeavyCleave_Opener,
+    HeavyCleave_Finisher
+}
+
+public enum Boss2MoveSlot { Opener, FollowUp, Finisher }
+public enum Boss2Band { Melee, Mid, Far }
+public enum Boss2MovePhase { Windup, Active, Impact, Recover }
+public enum Boss2MoveOutcome { Pending, Hit, Blocked, Reflected, Missed }
+
+// One node of the move tree. Timing, strike and derivation rules all live here
+// so every knob is editable in the Inspector; the pose side is dispatched by
+// Boss2Rig.PlayMove(id, phase, t).
+[Serializable]
+public class Boss2MoveNode
+{
+    [Header("Identity")]
+    public Boss2MoveId id;
+    public Boss2MoveSlot slot;
+    public Boss2Band band;
+    public bool enabled = true;
+
+    [Header("Timing (seconds)")]
+    [Min(0f)] public float windup = 0.55f;
+    [Min(0.01f)] public float active = 0.14f;
+    [Min(0f)] public float impact = 0f;
+    [Min(0f)] public float recover = 0.4f;
+    [Tooltip("Point inside Recover (0-1) where the chain decision is made.")]
+    [Range(0f, 1f)] public float chainAt = 0.5f;
+
+    [Header("Strike")]
+    [Min(0f)] public float damage = 10f;
+    [Min(0f)] public float hitstop = 0.07f;
+    [Tooltip("Multiplier on Boss2.bladeHitRadius while this node is swinging.")]
+    [Min(0.01f)] public float bladeRadiusScale = 1f;
+    [Min(0f)] public float lunge = 0f;
+    [Range(0f, 1f)] public float hitWindowStart = 0.25f;
+    [Range(0f, 1f)] public float hitWindowEnd = 0.98f;
+
+    [Header("Derivation")]
+    [Tooltip("Follow-ups allowed after the swing connects.")]
+    public Boss2MoveId[] onHit = new Boss2MoveId[0];
+    [Tooltip("Follow-ups allowed after the swing whiffs, is blocked, or is rolled through.")]
+    public Boss2MoveId[] onWhiff = new Boss2MoveId[0];
+    [Tooltip("Terminal recovery node entered when the chain ends (always, regardless of range).")]
+    public Boss2MoveId finisher = Boss2MoveId.None;
+    [Range(0f, 1f)] public float chainChance = 1f;
+    [Tooltip("Full cone angle (degrees) in front of the boss the player must still stand in to chain.")]
+    [Range(0f, 360f)] public float chainArc = 120f;
+    [Tooltip("Flat distance beyond which the player counts as having left the chain.")]
+    [Min(0f)] public float chainRange = 5.6f;
+    [Min(1)] public int maxLinks = 3;
+
+    [Header("Selection")]
+    [Min(0f)] public float weight = 1f;
+    [Min(0f)] public float cooldown = 0.7f;
+}
+
+public partial class Boss2
+{
+    [Header("Move Tree / Bands")]
+    [Tooltip("Flat distance up to which the melee band claims the player.")]
+    [Min(0.5f)] public float meleeBandMax = 5.32f;
+    [Tooltip("Flat distance up to which the mid band claims the player. Beyond this is the far band.")]
+    [Min(0.5f)] public float midBandMax = 9.1f;
+    [Tooltip("Extra distance a band keeps before handing the player outward.")]
+    [Min(0f)] public float bandHysteresis = 0.25f;
+
+    [Header("Move Tree / Chain")]
+    [Tooltip("Turn rate while stationary in Idle (exponential).")]
+    [Min(0f)] public float idleTurnRate = 8f;
+    [Tooltip("Turn rate while swinging or recovering in an attack node (exponential).")]
+    [Min(0f)] public float attackTurnRate = 3f;
+    [Tooltip("Turn rate while a Finisher recovery is playing; lower = more open.")]
+    [Min(0f)] public float finisherTurnRate = 1.5f;
+    [Tooltip("A parried swing aborts the chain and goes straight to the Finisher window.")]
+    public bool parryAbortsChain = true;
+
+    [Header("Move Tree / Selection")]
+    [Tooltip("Grace period after spawning before the first attack may start.")]
+    [Min(0f)] public float openingDelay = 1f;
+    [Tooltip("Number of previous openers that are skipped when another candidate exists.")]
+    [Min(0)] public int antiRepeat = 1;
+
+    [Header("Move Tree / Nodes")]
+    public Boss2MoveNode[] nodes = DefaultNodes();
+
+    [Header("Move Tree / Debug")]
+    [Tooltip("Logs every node, phase and chain decision to the console.")]
+    public bool logMoves = false;
+
+    readonly List<Boss2MoveNode> pickBuffer = new List<Boss2MoveNode>();
+    float[] nodeReadyAt = new float[0];
+    float chainReadyAt;
+    Boss2MoveNode currentNode;
+    Boss2MovePhase phase;
+    float phaseStart;
+    Boss2MoveOutcome outcome;
+    bool outcomeFinal;
+    bool chainEvaluated;
+    int chainDepth;
+    Boss2MoveId lastPickedId = Boss2MoveId.None;
+    Boss2Band lastBand = Boss2Band.Melee;
+    Vector3 attackFrom, attackTo;
+
+    public string DebugSignature
+    {
+        get
+        {
+            if (state == State.Move && currentNode != null)
+                return "Move:" + currentNode.id + ":" + phase + ":" + outcome;
+            return state.ToString();
+        }
+    }
+
+    // Five-node skeleton: the two existing Probe cuts plus their terminal
+    // recovery, and the existing Heavy cleave plus its terminal recovery.
+    // Defaults mirror the tuned values that were serialized on the prefab.
+    public static Boss2MoveNode[] DefaultNodes()
+    {
+        return new[]
+        {
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.LightCut_Opener, slot = Boss2MoveSlot.Opener, band = Boss2Band.Melee,
+                windup = 0.55f, active = 0.14f, impact = 0f, recover = 0.38f, chainAt = 0.5f,
+                damage = 12f, hitstop = 0.07f, bladeRadiusScale = 1f, lunge = 0f,
+                hitWindowStart = 0.25f, hitWindowEnd = 0.98f,
+                onHit = new[] { Boss2MoveId.LightCut_FollowUp },
+                onWhiff = new[] { Boss2MoveId.LightCut_FollowUp },
+                finisher = Boss2MoveId.LightCut_Finisher,
+                chainChance = 1f, chainArc = 120f, chainRange = 5.6f, maxLinks = 3,
+                weight = 1f, cooldown = 0.7f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.LightCut_FollowUp, slot = Boss2MoveSlot.FollowUp, band = Boss2Band.Melee,
+                windup = 0.30f, active = 0.14f, impact = 0f, recover = 0.55f, chainAt = 0.5f,
+                damage = 14f, hitstop = 0.09f, bladeRadiusScale = 1f, lunge = 0f,
+                hitWindowStart = 0.25f, hitWindowEnd = 0.98f,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.LightCut_Finisher,
+                chainChance = 1f, chainArc = 120f, chainRange = 5.6f, maxLinks = 3,
+                weight = 1f, cooldown = 0.9f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.LightCut_Finisher, slot = Boss2MoveSlot.Finisher, band = Boss2Band.Melee,
+                windup = 0f, active = 0f, impact = 0f, recover = 1.05f, chainAt = 1f,
+                damage = 0f, hitstop = 0f, bladeRadiusScale = 1f, lunge = 0f,
+                hitWindowStart = 0f, hitWindowEnd = 0f,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.None,
+                chainChance = 0f, chainArc = 0f, chainRange = 0f, maxLinks = 1,
+                weight = 0f, cooldown = 0.45f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.HeavyCleave_Opener, slot = Boss2MoveSlot.Opener, band = Boss2Band.Mid,
+                windup = 1.15f, active = 0.2f, impact = 0.35f, recover = 0.85f, chainAt = 0.5f,
+                damage = 26f, hitstop = 0.11f, bladeRadiusScale = 1.3f, lunge = 2.1f,
+                hitWindowStart = 0.5f, hitWindowEnd = 0.95f,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.HeavyCleave_Finisher,
+                chainChance = 1f, chainArc = 120f, chainRange = 9f, maxLinks = 3,
+                weight = 1f, cooldown = 1.8f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.HeavyCleave_Finisher, slot = Boss2MoveSlot.Finisher, band = Boss2Band.Mid,
+                windup = 0f, active = 0f, impact = 0f, recover = 1.25f, chainAt = 1f,
+                damage = 0f, hitstop = 0f, bladeRadiusScale = 1f, lunge = 0f,
+                hitWindowStart = 0f, hitWindowEnd = 0f,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.None,
+                chainChance = 0f, chainArc = 0f, chainRange = 0f, maxLinks = 1,
+                weight = 0f, cooldown = 0.6f
+            }
+        };
+    }
+
+    public void EnsureDefaultNodes()
+    {
+        if (nodes == null || nodes.Length == 0) nodes = DefaultNodes();
+    }
+
+    Boss2MoveNode FindNode(Boss2MoveId id)
+    {
+        if (nodes == null || id == Boss2MoveId.None) return null;
+        for (int i = 0; i < nodes.Length; i++)
+            if (nodes[i] != null && nodes[i].id == id) return nodes[i];
+        return null;
+    }
+
+    int IndexOfNode(Boss2MoveNode node)
+    {
+        if (nodes == null || node == null) return -1;
+        for (int i = 0; i < nodes.Length; i++)
+            if (nodes[i] == node) return i;
+        return -1;
+    }
+
+    void InitMoveTree(float now)
+    {
+        EnsureDefaultNodes();
+        nodeReadyAt = new float[nodes.Length];
+        float ready = now + Mathf.Max(0f, openingDelay);
+        for (int i = 0; i < nodeReadyAt.Length; i++) nodeReadyAt[i] = ready;
+        chainReadyAt = ready;
+        lastBand = Boss2Band.Melee;
+        lastPickedId = Boss2MoveId.None;
+        chainDepth = 0;
+        currentNode = null;
+        phase = Boss2MovePhase.Recover;
+        phaseStart = now;
+        state = State.Idle;
+    }
+
+    Boss2Band BandFor(float dist)
+    {
+        // Hysteresis: a band is only released once the player clearly crosses
+        // its boundary, so pacing on the edge cannot flicker between openers.
+        switch (lastBand)
+        {
+            case Boss2Band.Melee:
+                if (dist <= meleeBandMax + bandHysteresis) return Boss2Band.Melee;
+                break;
+            case Boss2Band.Mid:
+                if (dist >= meleeBandMax - bandHysteresis && dist <= midBandMax + bandHysteresis)
+                    return Boss2Band.Mid;
+                break;
+            case Boss2Band.Far:
+                if (dist > midBandMax - bandHysteresis) return Boss2Band.Far;
+                break;
+        }
+        if (dist <= meleeBandMax) return Boss2Band.Melee;
+        if (dist <= midBandMax) return Boss2Band.Mid;
+        return Boss2Band.Far;
+    }
+
+    bool TryPickMove(float now, float dist, out Boss2MoveNode picked)
+    {
+        picked = null;
+        if (nodes == null) return false;
+
+        Boss2Band band = BandFor(dist);
+        lastBand = band;
+        if (now < chainReadyAt) return false;
+        pickBuffer.Clear();
+        float total = 0f;
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            Boss2MoveNode n = nodes[i];
+            if (n == null || !n.enabled) continue;
+            if (n.slot != Boss2MoveSlot.Opener) continue;
+            if (n.band != band) continue;
+            if (now < nodeReadyAt[i]) continue;
+            if (n.weight <= 0f) continue;
+            pickBuffer.Add(n);
+            total += n.weight;
+        }
+        if (pickBuffer.Count == 0 || total <= 0f) return false;
+
+        // Anti-repeat: drop the opener that was last used when another option
+        // is available in this band.
+        if (antiRepeat > 0 && pickBuffer.Count > 1)
+        {
+            for (int i = pickBuffer.Count - 1; i >= 0; i--)
+            {
+                if (pickBuffer[i].id == lastPickedId)
+                {
+                    total -= pickBuffer[i].weight;
+                    pickBuffer.RemoveAt(i);
+                }
+            }
+        }
+        if (pickBuffer.Count == 0 || total <= 0f)
+        {
+            pickBuffer.Clear();
+            return false;
+        }
+
+        float roll = UnityEngine.Random.value * total;
+        for (int i = 0; i < pickBuffer.Count; i++)
+        {
+            roll -= pickBuffer[i].weight;
+            if (roll <= 0f)
+            {
+                picked = pickBuffer[i];
+                pickBuffer.Clear();
+                return true;
+            }
+        }
+        picked = pickBuffer[pickBuffer.Count - 1];
+        pickBuffer.Clear();
+        return true;
+    }
+
+    // True while the player is still inside this node's front cone and reach.
+    bool PlayerInChainZone(Boss2MoveNode node)
+    {
+        if (!player) return false;
+        Vector3 to = player.position - transform.position;
+        to.y = 0f;
+        if (to.sqrMagnitude > node.chainRange * node.chainRange) return false;
+        if (to.sqrMagnitude < 1e-4f) return true;
+        Vector3 fwd = transform.forward;
+        fwd.y = 0f;
+        if (fwd.sqrMagnitude < 1e-6f) return true;
+        return Vector3.Angle(fwd, to) <= node.chainArc * 0.5f;
+    }
+
+    Boss2MoveId PickChainTarget(Boss2MoveNode node)
+    {
+        Boss2MoveId[] options = outcome == Boss2MoveOutcome.Hit ? node.onHit : node.onWhiff;
+        if (options == null || options.Length == 0) return Boss2MoveId.None;
+        if (UnityEngine.Random.value > node.chainChance) return Boss2MoveId.None;
+        if (!PlayerInChainZone(node)) return Boss2MoveId.None;
+
+        pickBuffer.Clear();
+        float total = 0f;
+        for (int i = 0; i < options.Length; i++)
+        {
+            Boss2MoveNode c = FindNode(options[i]);
+            if (c == null || !c.enabled || c.slot == Boss2MoveSlot.Finisher) continue;
+            if (chainDepth + 1 > node.maxLinks) continue;
+            pickBuffer.Add(c);
+            total += Mathf.Max(0f, c.weight);
+        }
+        if (pickBuffer.Count == 0 || total <= 0f)
+        {
+            pickBuffer.Clear();
+            return Boss2MoveId.None;
+        }
+
+        float roll = UnityEngine.Random.value * total;
+        Boss2MoveId chosen = pickBuffer[pickBuffer.Count - 1].id;
+        for (int i = 0; i < pickBuffer.Count; i++)
+        {
+            roll -= Mathf.Max(0f, pickBuffer[i].weight);
+            if (roll <= 0f) { chosen = pickBuffer[i].id; break; }
+        }
+        pickBuffer.Clear();
+        return chosen;
+    }
+
+    void MarkReady(Boss2MoveNode node, float now)
+    {
+        int i = IndexOfNode(node);
+        if (i >= 0 && i < nodeReadyAt.Length) nodeReadyAt[i] = now + Mathf.Max(0f, node.cooldown);
+    }
+
+    void EnterNode(Boss2MoveNode node, float now, bool chained)
+    {
+        chainDepth = chained ? chainDepth + 1 : 1;
+        if (!chained) lastPickedId = node.id;
+        currentNode = node;
+        chainEvaluated = false;
+        outcome = Boss2MoveOutcome.Pending;
+        outcomeFinal = false;
+        state = State.Move;
+        attackFrom = transform.position;
+        attackTo = attackFrom;
+
+        Boss2MovePhase start = node.slot == Boss2MoveSlot.Finisher
+            ? Boss2MovePhase.Recover
+            : Boss2MovePhase.Windup;
+        if (logMoves)
+            Debug.Log(string.Format("[Boss2] {0:F2} enter {1} ({2}) depth={3} dist={4:F2}",
+                now, node.id, start, chainDepth, FlatDistance()));
+        EnterPhase(start, now);
+    }
+
+    void EnterPhase(Boss2MovePhase next, float now)
+    {
+        phase = next;
+        phaseStart = now;
+
+        // Every phase owns the body: no chasing, no footsteps. The stance is
+        // picked up again from the pose actually on screen when Idle resumes.
+        currentSpeed = 0f;
+        gaitPhase = 0f;
+        if (rig) rig.Capture();
+
+        Boss2MoveNode node = currentNode;
+        if (next == Boss2MovePhase.Active)
+        {
+            if (rig) rig.TrailOn();
+            if (blade && blade.impact && blade.impact.synth)
+                blade.impact.synth.Play(CombatSound.Swing);
+            attackFrom = transform.position;
+            attackTo = attackFrom;
+            if (node != null && node.lunge > 0f)
+            {
+                Vector3 fwd = transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude < 1e-5f) fwd = Vector3.forward;
+                fwd.Normalize();
+                if (!Blocked(fwd, node.lunge, out _))
+                    attackTo = attackFrom + fwd * node.lunge;
+            }
+        }
+        else if (rig)
+        {
+            rig.TrailOff();
+        }
+
+        if (next == Boss2MovePhase.Windup && node != null &&
+            node.id == Boss2MoveId.HeavyCleave_Opener &&
+            blade && blade.impact && blade.impact.synth)
+            blade.impact.synth.Play(CombatSound.Warning);
+
+        if (next == Boss2MovePhase.Impact) PlayImpact();
+    }
+
+    void PlayImpact()
+    {
+        Boss2MoveNode node = currentNode;
+        if (node == null || node.id != Boss2MoveId.HeavyCleave_Opener) return;
+
+        Vector3 tip = rig ? rig.BladeTip : transform.position;
+        tip.y = 0.06f;
+        bool bladeConnected = outcome == Boss2MoveOutcome.Hit;
+        if (shockwave) shockwave.Release(tip, !bladeConnected);
+        if (slamVfx) slamVfx.Play(tip);
+        if (blade && blade.impact)
+        {
+            if (blade.impact.synth) blade.impact.synth.Play(CombatSound.Boom);
+            blade.impact.Strike(tip, false);
+            GroundBurst(tip, 18);
+        }
+    }
+
+    // A parried blade loses its momentum: skip the rest of the swing and drop
+    // straight into the terminal recovery so the player gets a clear opening.
+    bool TryEnterFinisher(Boss2MoveNode node, float now)
+    {
+        if (node == null) return false;
+        Boss2MoveNode finisher = FindNode(node.finisher);
+        if (finisher == null) return false;
+        MarkReady(node, now);
+        if (logMoves)
+            Debug.Log(string.Format("[Boss2] {0:F2} parried {1} -> {2}", now, node.id, finisher.id));
+        EnterNode(finisher, now, true);
+        return true;
+    }
+
+    void EvaluateChain(float now)
+    {
+        chainEvaluated = true;
+        Boss2MoveNode node = currentNode;
+        if (node == null) return;
+
+        MarkReady(node, now);
+
+        Boss2MoveId next = Boss2MoveId.None;
+        if (!(parryAbortsChain && outcome == Boss2MoveOutcome.Reflected))
+            next = PickChainTarget(node);
+
+        Boss2MoveNode target = next != Boss2MoveId.None ? FindNode(next) : null;
+        if (target == null) target = FindNode(node.finisher);
+        if (target == null)
+        {
+            if (logMoves)
+                Debug.Log(string.Format("[Boss2] {0:F2} chain end after {1} (outcome={2})",
+                    now, node.id, outcome));
+            return;
+        }
+
+        if (logMoves)
+            Debug.Log(string.Format("[Boss2] {0:F2} chain {1} -> {2} (outcome={3})",
+                now, node.id, target.id, outcome));
+        EnterNode(target, now, true);
+    }
+
+    // Maps the strike result onto the chain state. A dodge that is still inside
+    // its invulnerability window passes clean through the steel, so the swing
+    // counts as a whiff for the derivation decision.
+    Boss2MoveOutcome TryBladeHit(Boss2MoveNode node)
+    {
+        if (!player) return Boss2MoveOutcome.Missed;
+
+        Vector3 center = player.position + Vector3.up * 1f;
+        float radius = bladeHitRadius * Mathf.Max(0.01f, node.bladeRadiusScale);
+        if (!rig || rig.BladeDistance(center) > radius) return Boss2MoveOutcome.Pending;
+        if (vitals && vitals.Invulnerable) return Boss2MoveOutcome.Missed;
+
+        GuardResult result = blade.Receive(center, node.damage, transform.position, true);
+        if (result == GuardResult.Hit)
+        {
+            if (blade.impact && blade.impact.clock)
+                blade.impact.clock.ContactPause(node.hitstop);
+            GroundBurst(center, 5);
+            return Boss2MoveOutcome.Hit;
+        }
+        return result == GuardResult.Reflected ? Boss2MoveOutcome.Reflected : Boss2MoveOutcome.Blocked;
+    }
+
+    void FinishNode(float now)
+    {
+        Boss2MoveNode node = currentNode;
+        if (node != null)
+        {
+            MarkReady(node, now);
+            if (node.slot == Boss2MoveSlot.Finisher) chainReadyAt = now + Mathf.Max(0f, node.cooldown);
+        }
+        if (logMoves)
+            Debug.Log(string.Format("[Boss2] {0:F2} finish {1} -> Idle", now, node != null ? node.id.ToString() : "-"));
+        EnterIdle(now);
+    }
+
+    void EnterIdle(float now)
+    {
+        state = State.Idle;
+        phaseStart = now;
+        currentSpeed = 0f;
+        gaitPhase = 0f;
+        if (rig)
+        {
+            rig.Capture();
+            rig.TrailOff();
+        }
+    }
+
+    void EnterDefeated()
+    {
+        state = State.Defeated;
+        phaseStart = TimeManager.GameTime - held;
+        currentSpeed = 0f;
+        gaitPhase = 0f;
+        if (rig)
+        {
+            rig.Capture();
+            rig.TrailOff();
+        }
+        if (shockwave) shockwave.Cancel();
+    }
+}
