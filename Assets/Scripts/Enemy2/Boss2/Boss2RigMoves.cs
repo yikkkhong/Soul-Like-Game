@@ -11,6 +11,16 @@ public partial class Boss2Rig
     [SerializeField] float lightFinisherSag = 4f;
     [Tooltip("Extra forward pitch (degrees) on top of the stance while the heavy chain winds down.")]
     [SerializeField] float heavyFinisherSag = 8f;
+    [Tooltip("Extra forward pitch (degrees) after the mid thrust has spent its reach.")]
+    [SerializeField] float thrustFinisherSag = 6f;
+    [Tooltip("Extra forward pitch (degrees) while broken posture leaves the boss doubled over.")]
+    [SerializeField] float poiseStaggerSag = 14f;
+
+    [Header("Defeat")]
+    [Tooltip("Final forward pitch of the whole body (degrees) when the boss collapses.")]
+    [SerializeField] float defeatBodyPitch = 54f;
+    [Tooltip("Final forward pitch of the torso on top of the body (degrees).")]
+    [SerializeField] float defeatTorsoPitch = 26f;
 
     public void PlayMove(Boss2MoveId id, Boss2MovePhase phase, float t)
     {
@@ -34,6 +44,15 @@ public partial class Boss2Rig
                 }
                 break;
 
+            case Boss2MoveId.LightCut_Cross:
+                switch (phase)
+                {
+                    case Boss2MovePhase.Windup: CrossWindup(t); break;
+                    case Boss2MovePhase.Active: CrossSlash(t); break;
+                    case Boss2MovePhase.Recover: CrossRecover(t); break;
+                }
+                break;
+
             case Boss2MoveId.HeavyCleave_Opener:
                 switch (phase)
                 {
@@ -44,12 +63,39 @@ public partial class Boss2Rig
                 }
                 break;
 
+            case Boss2MoveId.HeavyCleave_Charged:
+                switch (phase)
+                {
+                    case Boss2MovePhase.Windup: ChargedWindup(t); break;
+                    case Boss2MovePhase.Active: ChargedSlash(t); break;
+                    case Boss2MovePhase.Impact: HeavyImpact(t); break;
+                    case Boss2MovePhase.Recover: HeavyRecover(t); break;
+                }
+                break;
+
+            case Boss2MoveId.MidThrust_Opener:
+                switch (phase)
+                {
+                    case Boss2MovePhase.Windup: ThrustWindup(t); break;
+                    case Boss2MovePhase.Active: ThrustSlash(t); break;
+                    case Boss2MovePhase.Recover: ThrustRecover(t); break;
+                }
+                break;
+
             case Boss2MoveId.LightCut_Finisher:
                 if (phase == Boss2MovePhase.Recover) FinisherSettle(t, lightFinisherSag);
                 break;
 
             case Boss2MoveId.HeavyCleave_Finisher:
                 if (phase == Boss2MovePhase.Recover) FinisherSettle(t, heavyFinisherSag);
+                break;
+
+            case Boss2MoveId.MidThrust_Finisher:
+                if (phase == Boss2MovePhase.Recover) FinisherSettle(t, thrustFinisherSag);
+                break;
+
+            case Boss2MoveId.PoiseBreak_Stagger:
+                if (phase == Boss2MovePhase.Recover) FinisherSettle(t, poiseStaggerSag);
                 break;
         }
     }
@@ -64,5 +110,186 @@ public partial class Boss2Rig
         p.torso.x += sag * 0.5f;
         p.head.x -= sag * 0.4f;
         Apply(fromPose, p, EaseOutCubic(t));
+    }
+
+    // Third light cut: collects the rising cut and whips a flat backhand across
+    // the front. Reuses the same torso/arm channels as A1/A2 with a horizontal
+    // blade path so it reads as a distinct finisher before the recovery.
+    void CrossWindup(float t)
+    {
+        Apply(fromPose, CrossWindupPose(), EaseOutExpo(t));
+    }
+
+    void CrossSlash(float t)
+    {
+        Apply(fromPose, CrossSlashPose(), EaseInOutExpo(t));
+    }
+
+    void CrossRecover(float t)
+    {
+        Apply(fromPose, StancePose(), EaseOutCubic(t));
+    }
+
+    Pose CrossWindupPose()
+    {
+        Pose p = RestPose();
+        p.bodyOffset = new Vector3(0f, -0.02f, -0.10f);
+        p.body = new Vector3(4f, 34f, -6f);
+        p.torso = new Vector3(2f, 28f, -5f);
+        p.head = new Vector3(-2f, -44f, 4f);
+        p.skirt = new Vector3(-6f, 0f, 0f);
+        p.shoulderR = new Vector3(-2f, 0f, 12f);
+        p.shoulderL = new Vector3(2f, 0f, -8f);
+        p.armR = new Vector3(12f, 0f, 68f);
+        p.elbowR = new Vector3(88f, 0f, 0f);
+        p.armL = new Vector3(-24f, 0f, -26f);
+        p.elbowL = new Vector3(64f, 0f, 0f);
+        p.blade = new Vector3(-0.70f, 0.12f, 0.70f).normalized;
+        p.thighL = new Vector3(-32f, 0f, 0f);
+        p.shinL = new Vector3(28f, 0f, 0f);
+        p.thighR = new Vector3(34f, 0f, 0f);
+        p.shinR = new Vector3(-30f, 0f, 0f);
+        return p;
+    }
+
+    Pose CrossSlashPose()
+    {
+        Pose p = RestPose();
+        p.bodyOffset = new Vector3(0f, -0.05f, 0.28f);
+        p.body = new Vector3(8f, -36f, 8f);
+        p.torso = new Vector3(6f, -28f, 7f);
+        p.head = new Vector3(-5f, 48f, -5f);
+        p.skirt = new Vector3(14f, 0f, 0f);
+        p.shoulderR = new Vector3(2f, 0f, -14f);
+        p.shoulderL = new Vector3(-2f, 0f, 8f);
+        p.armR = new Vector3(-10f, 0f, -66f);
+        p.elbowR = new Vector3(18f, 0f, 0f);
+        p.armL = new Vector3(-22f, 0f, -34f);
+        p.elbowL = new Vector3(22f, 0f, 0f);
+        p.blade = new Vector3(0.36f, 0.12f, 0.92f).normalized;
+        p.thighL = new Vector3(-42f, 0f, 0f);
+        p.shinL = new Vector3(24f, 0f, 0f);
+        p.thighR = new Vector3(40f, 0f, 0f);
+        p.shinR = new Vector3(-24f, 0f, 0f);
+        return p;
+    }
+
+    // Charged second heavy: the overhead haul is deeper and trembles harder
+    // before the second slam, so the follow-up telegraphed longer than the first.
+    void ChargedWindup(float t)
+    {
+        float reach = EaseOutExpo(t);
+        float tremble = Mathf.Clamp01((t - 0.5f) / 0.5f);
+        Pose p = HeavyWindupPose();
+        p.body += new Vector3(-5f, 2f, 0f);
+        p.torso += new Vector3(-4f, 0f, 0f);
+        p.armR += new Vector3(8f, 0f, 0f);
+        p.body += new Vector3(Mathf.Sin(Time.time * 47f) * 0.9f,
+            Mathf.Sin(Time.time * 41f) * 0.6f,
+            Mathf.Sin(Time.time * 53f) * 0.9f) * tremble;
+        p.torso += new Vector3(Mathf.Sin(Time.time * 37f) * 0.7f, 0f, 0f) * tremble;
+        p.blade += new Vector3(Mathf.Sin(Time.time * 43f), 0f, Mathf.Cos(Time.time * 39f)) * 0.03f * tremble;
+        Apply(fromPose, p, reach);
+    }
+
+    void ChargedSlash(float t)
+    {
+        Pose p = HeavySlashOvershootPose();
+        p.body.x += 4f;
+        p.torso.x += 2f;
+        p.armR.x += 4f;
+        Apply(fromPose, p, EaseInOutExpo(t));
+    }
+
+    // Mid-range thrust: sword drawn level at the hip, then a straight lunge
+    // down the centre line. The root movement is driven by the move node's lunge.
+    void ThrustWindup(float t)
+    {
+        Apply(fromPose, ThrustWindupPose(), EaseOutExpo(t));
+    }
+
+    void ThrustSlash(float t)
+    {
+        Apply(fromPose, ThrustSlashPose(), EaseInOutExpo(t));
+    }
+
+    void ThrustRecover(float t)
+    {
+        Apply(fromPose, StancePose(), EaseOutCubic(t));
+    }
+
+    Pose ThrustWindupPose()
+    {
+        Pose p = RestPose();
+        p.bodyOffset = new Vector3(0f, -0.02f, -0.12f);
+        p.body = new Vector3(-4f, 34f, 4f);
+        p.torso = new Vector3(0f, 26f, 2f);
+        p.head = new Vector3(-2f, -44f, 0f);
+        p.skirt = new Vector3(-8f, 0f, 0f);
+        p.shoulderR = new Vector3(-6f, 0f, 12f);
+        p.shoulderL = new Vector3(2f, 0f, -8f);
+        p.armR = new Vector3(18f, 0f, -46f);
+        p.elbowR = new Vector3(102f, 0f, 0f);
+        p.armL = new Vector3(-42f, 0f, -18f);
+        p.elbowL = new Vector3(46f, 0f, 0f);
+        p.blade = new Vector3(0.05f, 0.08f, 0.99f).normalized;
+        p.thighL = new Vector3(-42f, 0f, 0f);
+        p.shinL = new Vector3(34f, 0f, 0f);
+        p.thighR = new Vector3(32f, 0f, 0f);
+        p.shinR = new Vector3(-28f, 0f, 0f);
+        return p;
+    }
+
+    Pose ThrustSlashPose()
+    {
+        Pose p = RestPose();
+        p.bodyOffset = new Vector3(0f, -0.08f, 0.38f);
+        p.body = new Vector3(14f, -8f, 0f);
+        p.torso = new Vector3(8f, -4f, 0f);
+        p.head = new Vector3(-8f, 10f, 0f);
+        p.skirt = new Vector3(18f, 0f, 0f);
+        p.shoulderR = new Vector3(6f, 0f, -6f);
+        p.shoulderL = new Vector3(0f, 0f, 14f);
+        p.armR = new Vector3(-56f, 0f, -10f);
+        p.elbowR = new Vector3(6f, 0f, 0f);
+        p.armL = new Vector3(12f, 0f, -44f);
+        p.elbowL = new Vector3(16f, 0f, 0f);
+        p.blade = new Vector3(0.02f, 0.05f, 0.998f).normalized;
+        p.thighL = new Vector3(-52f, 0f, 0f);
+        p.shinL = new Vector3(28f, 0f, 0f);
+        p.thighR = new Vector3(44f, 0f, 0f);
+        p.shinR = new Vector3(-24f, 0f, 0f);
+        return p;
+    }
+
+    // Death wrap-up: the body folds onto both knees and the torso pitches
+    // forward. Built from the Heavy slam kneel so it blends cleanly from any
+    // captured pose without new art.
+    public void PlayDefeat(float t)
+    {
+        Apply(fromPose, DefeatPose(), EaseOutCubic(Mathf.Clamp01(t)));
+    }
+
+    Pose DefeatPose()
+    {
+        Pose p = HeavySlamPose();
+        p.bodyOffset = new Vector3(0f, -0.36f, 0.26f);
+        p.body = new Vector3(defeatBodyPitch, 6f, 5f);
+        p.torso = new Vector3(defeatTorsoPitch, 8f, 4f);
+        p.head = new Vector3(22f, -8f, 6f);
+        p.skirt = new Vector3(30f, 0f, 0f);
+        p.shoulderR = new Vector3(10f, 0f, -8f);
+        p.shoulderL = new Vector3(8f, 0f, -12f);
+        p.armR = new Vector3(38f, 0f, -10f);
+        p.elbowR = new Vector3(26f, 0f, 0f);
+        p.armL = new Vector3(10f, 0f, -32f);
+        p.elbowL = new Vector3(20f, 0f, 0f);
+        p.handL = new Vector3(-10f, 0f, 0f);
+        p.blade = new Vector3(0.14f, 0.58f, 0.80f).normalized;
+        p.thighL = new Vector3(-78f, 0f, 0f);
+        p.shinL = new Vector3(96f, 0f, 0f);
+        p.thighR = new Vector3(-46f, 0f, 0f);
+        p.shinR = new Vector3(88f, 0f, 0f);
+        return p;
     }
 }

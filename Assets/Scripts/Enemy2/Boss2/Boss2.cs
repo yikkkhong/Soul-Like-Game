@@ -139,6 +139,11 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     void Update()
     {
         if (TimeManager.GameplaySuspended) return;
+        if (state == State.Defeated)
+        {
+            UpdateDefeat();
+            return;
+        }
         if (Defeated || !player || !blade || !vitals) return;
         if (vitals.Health <= 0f) return;
 
@@ -151,6 +156,7 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
         FacePlayer();
         if (rig) rig.Drift(now);
         if (rig) rig.SetGround(hasGround ? lastFloorY : float.NegativeInfinity);
+        TickPoise(now);
 
         if (state == State.Idle)
         {
@@ -178,7 +184,7 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
             {
                 float w = Mathf.Clamp01(t / Mathf.Max(0.0001f, node.windup));
                 if (rig) rig.PlayMove(node.id, phase, w);
-                if (node.id == Boss2MoveId.HeavyCleave_Opener && shockwave)
+                if (node.shockwaveOnImpact && shockwave)
                     shockwave.Charge(transform.position, w);
                 if (t >= node.windup) EnterPhase(Boss2MovePhase.Active, now);
                 break;
@@ -237,6 +243,21 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
                 if (t >= node.recover) FinishNode(now);
                 break;
             }
+        }
+    }
+
+    void UpdateDefeat()
+    {
+        if (blade && blade.impact && blade.impact.clock && blade.impact.clock.HitStopped)
+            held += Time.unscaledDeltaTime;
+
+        float now = TimeManager.GameTime - held;
+        if (rig)
+        {
+            rig.Drift(now);
+            rig.SetGround(hasGround ? lastFloorY : float.NegativeInfinity);
+            float t = (now - phaseStart) / Mathf.Max(0.0001f, defeatDuration);
+            rig.PlayDefeat(Mathf.Clamp01(t));
         }
     }
 
@@ -480,6 +501,7 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
             EnterDefeated();
             Debug.Log("Boss2 defeated");
         }
+        else ApplyPosture(posture);
 
         return true;
     }

@@ -10,7 +10,12 @@ public enum Boss2MoveId
     LightCut_FollowUp,
     LightCut_Finisher,
     HeavyCleave_Opener,
-    HeavyCleave_Finisher
+    HeavyCleave_Finisher,
+    LightCut_Cross,
+    HeavyCleave_Charged,
+    MidThrust_Opener,
+    MidThrust_Finisher,
+    PoiseBreak_Stagger
 }
 
 public enum Boss2MoveSlot { Opener, FollowUp, Finisher }
@@ -46,6 +51,8 @@ public class Boss2MoveNode
     [Min(0f)] public float lunge = 0f;
     [Range(0f, 1f)] public float hitWindowStart = 0.25f;
     [Range(0f, 1f)] public float hitWindowEnd = 0.98f;
+    [Tooltip("Charges the ground shockwave during Windup and releases it on Impact.")]
+    public bool shockwaveOnImpact = false;
 
     [Header("Derivation")]
     [Tooltip("Follow-ups allowed after the swing connects.")]
@@ -95,13 +102,32 @@ public partial class Boss2
     [Header("Move Tree / Nodes")]
     public Boss2MoveNode[] nodes = DefaultNodes();
 
+    [Header("Move Tree / Poise")]
+    [Tooltip("Posture gauge. Player strikes drain it; at zero the boss staggers open.")]
+    [Min(1f)] public float maxPoise = 120f;
+    [Tooltip("Seconds after the last posture hit before regeneration starts.")]
+    [Min(0f)] public float poiseRegenDelay = 4f;
+    [Tooltip("Posture restored per second once regeneration is active.")]
+    [Min(0f)] public float poiseRegenPerSecond = 12f;
+    [Tooltip("Terminal node entered when posture breaks.")]
+    public Boss2MoveId poiseBreakFinisher = Boss2MoveId.PoiseBreak_Stagger;
+
+    [Header("Move Tree / Defeat")]
+    [Tooltip("Seconds the collapse wrap-up plays after health reaches zero.")]
+    [Min(0.1f)] public float defeatDuration = 1.4f;
+
     [Header("Move Tree / Debug")]
     [Tooltip("Logs every node, phase and chain decision to the console.")]
     public bool logMoves = false;
 
+    public float Poise => poise;
+    public float MaxPoise => maxPoise;
+
     readonly List<Boss2MoveNode> pickBuffer = new List<Boss2MoveNode>();
     float[] nodeReadyAt = new float[0];
     float chainReadyAt;
+    float poise;
+    float poiseDamageAt;
     Boss2MoveNode currentNode;
     Boss2MovePhase phase;
     float phaseStart;
@@ -148,11 +174,23 @@ public partial class Boss2
                 windup = 0.30f, active = 0.14f, impact = 0f, recover = 0.55f, chainAt = 0.5f,
                 damage = 14f, hitstop = 0.09f, bladeRadiusScale = 1f, lunge = 0f,
                 hitWindowStart = 0.25f, hitWindowEnd = 0.98f,
-                onHit = new Boss2MoveId[0],
-                onWhiff = new Boss2MoveId[0],
+                onHit = new[] { Boss2MoveId.LightCut_Cross },
+                onWhiff = new[] { Boss2MoveId.LightCut_Cross },
                 finisher = Boss2MoveId.LightCut_Finisher,
                 chainChance = 1f, chainArc = 120f, chainRange = 5.6f, maxLinks = 3,
                 weight = 1f, cooldown = 0.9f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.LightCut_Cross, slot = Boss2MoveSlot.FollowUp, band = Boss2Band.Melee,
+                windup = 0.24f, active = 0.14f, impact = 0f, recover = 0.45f, chainAt = 0.5f,
+                damage = 16f, hitstop = 0.10f, bladeRadiusScale = 1.05f, lunge = 0.45f,
+                hitWindowStart = 0.20f, hitWindowEnd = 0.95f,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.LightCut_Finisher,
+                chainChance = 1f, chainArc = 130f, chainRange = 5.6f, maxLinks = 4,
+                weight = 1f, cooldown = 0.5f
             },
             new Boss2MoveNode
             {
@@ -171,12 +209,24 @@ public partial class Boss2
                 id = Boss2MoveId.HeavyCleave_Opener, slot = Boss2MoveSlot.Opener, band = Boss2Band.Mid,
                 windup = 1.15f, active = 0.2f, impact = 0.35f, recover = 0.85f, chainAt = 0.5f,
                 damage = 26f, hitstop = 0.11f, bladeRadiusScale = 1.3f, lunge = 2.1f,
-                hitWindowStart = 0.5f, hitWindowEnd = 0.95f,
-                onHit = new Boss2MoveId[0],
+                hitWindowStart = 0.5f, hitWindowEnd = 0.95f, shockwaveOnImpact = true,
+                onHit = new[] { Boss2MoveId.HeavyCleave_Charged },
                 onWhiff = new Boss2MoveId[0],
                 finisher = Boss2MoveId.HeavyCleave_Finisher,
                 chainChance = 1f, chainArc = 120f, chainRange = 9f, maxLinks = 3,
                 weight = 1f, cooldown = 1.8f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.HeavyCleave_Charged, slot = Boss2MoveSlot.FollowUp, band = Boss2Band.Mid,
+                windup = 1.30f, active = 0.20f, impact = 0.38f, recover = 0.85f, chainAt = 0.5f,
+                damage = 34f, hitstop = 0.13f, bladeRadiusScale = 1.4f, lunge = 1.8f,
+                hitWindowStart = 0.5f, hitWindowEnd = 0.95f, shockwaveOnImpact = true,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.HeavyCleave_Finisher,
+                chainChance = 1f, chainArc = 120f, chainRange = 8.5f, maxLinks = 4,
+                weight = 1f, cooldown = 2.2f
             },
             new Boss2MoveNode
             {
@@ -189,6 +239,42 @@ public partial class Boss2
                 finisher = Boss2MoveId.None,
                 chainChance = 0f, chainArc = 0f, chainRange = 0f, maxLinks = 1,
                 weight = 0f, cooldown = 0.6f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.MidThrust_Opener, slot = Boss2MoveSlot.Opener, band = Boss2Band.Mid,
+                windup = 0.65f, active = 0.16f, impact = 0f, recover = 0.55f, chainAt = 0.5f,
+                damage = 19f, hitstop = 0.08f, bladeRadiusScale = 1f, lunge = 3.4f,
+                hitWindowStart = 0.20f, hitWindowEnd = 0.85f,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.MidThrust_Finisher,
+                chainChance = 1f, chainArc = 100f, chainRange = 6.5f, maxLinks = 3,
+                weight = 1f, cooldown = 1.6f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.MidThrust_Finisher, slot = Boss2MoveSlot.Finisher, band = Boss2Band.Mid,
+                windup = 0f, active = 0f, impact = 0f, recover = 1.0f, chainAt = 1f,
+                damage = 0f, hitstop = 0f, bladeRadiusScale = 1f, lunge = 0f,
+                hitWindowStart = 0f, hitWindowEnd = 0f,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.None,
+                chainChance = 0f, chainArc = 0f, chainRange = 0f, maxLinks = 1,
+                weight = 0f, cooldown = 0.5f
+            },
+            new Boss2MoveNode
+            {
+                id = Boss2MoveId.PoiseBreak_Stagger, slot = Boss2MoveSlot.Finisher, band = Boss2Band.Melee,
+                windup = 0f, active = 0f, impact = 0f, recover = 1.8f, chainAt = 1f,
+                damage = 0f, hitstop = 0f, bladeRadiusScale = 1f, lunge = 0f,
+                hitWindowStart = 0f, hitWindowEnd = 0f,
+                onHit = new Boss2MoveId[0],
+                onWhiff = new Boss2MoveId[0],
+                finisher = Boss2MoveId.None,
+                chainChance = 0f, chainArc = 0f, chainRange = 0f, maxLinks = 1,
+                weight = 0f, cooldown = 0.35f
             }
         };
     }
@@ -227,6 +313,8 @@ public partial class Boss2
         currentNode = null;
         phase = Boss2MovePhase.Recover;
         phaseStart = now;
+        poise = maxPoise;
+        poiseDamageAt = -9999f;
         state = State.Idle;
     }
 
@@ -367,7 +455,7 @@ public partial class Boss2
     void EnterNode(Boss2MoveNode node, float now, bool chained)
     {
         chainDepth = chained ? chainDepth + 1 : 1;
-        if (!chained) lastPickedId = node.id;
+        if (!chained && node.slot == Boss2MoveSlot.Opener) lastPickedId = node.id;
         currentNode = node;
         chainEvaluated = false;
         outcome = Boss2MoveOutcome.Pending;
@@ -420,7 +508,7 @@ public partial class Boss2
         }
 
         if (next == Boss2MovePhase.Windup && node != null &&
-            node.id == Boss2MoveId.HeavyCleave_Opener &&
+            node.shockwaveOnImpact &&
             blade && blade.impact && blade.impact.synth)
             blade.impact.synth.Play(CombatSound.Warning);
 
@@ -430,7 +518,7 @@ public partial class Boss2
     void PlayImpact()
     {
         Boss2MoveNode node = currentNode;
-        if (node == null || node.id != Boss2MoveId.HeavyCleave_Opener) return;
+        if (node == null || !node.shockwaveOnImpact) return;
 
         Vector3 tip = rig ? rig.BladeTip : transform.position;
         tip.y = 0.06f;
@@ -453,10 +541,46 @@ public partial class Boss2
         Boss2MoveNode finisher = FindNode(node.finisher);
         if (finisher == null) return false;
         MarkReady(node, now);
+        if (shockwave) shockwave.Cancel();
         if (logMoves)
             Debug.Log(string.Format("[Boss2] {0:F2} parried {1} -> {2}", now, node.id, finisher.id));
         EnterNode(finisher, now, true);
         return true;
+    }
+
+    // Posture gauge: every player strike drains it; reaching zero interrupts
+    // whatever the boss is doing and drops it into the stagger finisher.
+    void ApplyPosture(float amount)
+    {
+        if (amount <= 0f || state == State.Defeated || IsStaggering()) return;
+        float now = TimeManager.GameTime - held;
+        poise = Mathf.Max(0f, poise - amount);
+        poiseDamageAt = now;
+        if (poise <= 0f) TriggerPoiseBreak(now);
+    }
+
+    bool IsStaggering() =>
+        state == State.Move && currentNode != null && currentNode.id == poiseBreakFinisher;
+
+    void TriggerPoiseBreak(float now)
+    {
+        Boss2MoveNode stagger = FindNode(poiseBreakFinisher);
+        if (stagger == null) return;
+        if (state == State.Move && currentNode != null && currentNode.id == stagger.id) return;
+
+        if (state == State.Move && currentNode != null) MarkReady(currentNode, now);
+        if (shockwave) shockwave.Cancel();
+        if (logMoves)
+            Debug.Log(string.Format("[Boss2] {0:F2} poise break -> {1}", now, stagger.id));
+        EnterNode(stagger, now, false);
+    }
+
+    void TickPoise(float now)
+    {
+        if (state == State.Defeated || IsStaggering()) return;
+        if (poise >= maxPoise) return;
+        if (now < poiseDamageAt + poiseRegenDelay) return;
+        poise = Mathf.Min(maxPoise, poise + poiseRegenPerSecond * Time.deltaTime);
     }
 
     void EvaluateChain(float now)
@@ -517,6 +641,11 @@ public partial class Boss2
         {
             MarkReady(node, now);
             if (node.slot == Boss2MoveSlot.Finisher) chainReadyAt = now + Mathf.Max(0f, node.cooldown);
+            if (node.id == poiseBreakFinisher)
+            {
+                poise = maxPoise;
+                poiseDamageAt = now;
+            }
         }
         if (logMoves)
             Debug.Log(string.Format("[Boss2] {0:F2} finish {1} -> Idle", now, node != null ? node.id.ToString() : "-"));
@@ -542,6 +671,7 @@ public partial class Boss2
         phaseStart = TimeManager.GameTime - held;
         currentSpeed = 0f;
         gaitPhase = 0f;
+        currentNode = null;
         if (rig)
         {
             rig.Capture();
