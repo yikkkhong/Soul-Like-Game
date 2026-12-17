@@ -62,6 +62,8 @@ public class Boss2MoveNode
     [Min(0f)] public float lungeSpeed = 32f;
     [Tooltip("Optional safety cap on aimed-lunge distance (metres). 0 means unlimited.")]
     [Min(0f)] public float lungeMaxDistance = 0f;
+    [Tooltip("0 aims at the player's current position; 1 leads the intercept point using their flat velocity.")]
+    [Range(0f, 1f)] public float lungeLead = 0f;
     [Range(0f, 1f)] public float hitWindowStart = 0.25f;
     [Range(0f, 1f)] public float hitWindowEnd = 0.98f;
     [Tooltip("Charges the ground shockwave during Windup and releases it on Impact.")]
@@ -332,7 +334,7 @@ public partial class Boss2
                 id = Boss2MoveId.Far_RushCut, slot = Boss2MoveSlot.Opener, band = Boss2Band.Far,
                 windup = 0.55f, active = 0.36f, impact = 0f, recover = 0.85f, chainAt = 0.5f,
                 damage = 22f, hitstop = 0.10f, bladeRadiusScale = 1.3f, lunge = 0f,
-                lungeAtPlayer = true, lungeStopDistance = 2.4f, lungeSpeed = 32f, lungeMaxDistance = 0f,
+                lungeAtPlayer = true, lungeStopDistance = 2.4f, lungeSpeed = 32f, lungeMaxDistance = 0f, lungeLead = 1f,
                 hitWindowStart = 0.15f, hitWindowEnd = 0.95f,
                 onHit = new[] { Boss2MoveId.Far_RushDirect },
                 onWhiff = new Boss2MoveId[0],
@@ -345,7 +347,7 @@ public partial class Boss2
                 id = Boss2MoveId.Far_RushDirect, slot = Boss2MoveSlot.FollowUp, band = Boss2Band.Far,
                 windup = 0.36f, active = 0.24f, impact = 0f, recover = 0.80f, chainAt = 0.5f,
                 damage = 18f, hitstop = 0.09f, bladeRadiusScale = 1.05f, lunge = 0f,
-                lungeAtPlayer = true, lungeStopDistance = 2.0f, lungeSpeed = 32f, lungeMaxDistance = 0f,
+                lungeAtPlayer = true, lungeStopDistance = 2.0f, lungeSpeed = 32f, lungeMaxDistance = 0f, lungeLead = 1f,
                 hitWindowStart = 0.12f, hitWindowEnd = 0.92f,
                 onHit = new Boss2MoveId[0],
                 onWhiff = new Boss2MoveId[0],
@@ -622,19 +624,51 @@ public partial class Boss2
                 float dash = 0f;
                 if (node.lungeAtPlayer && player)
                 {
-                    // Aimed lunge: lock onto the player's position at release and
-                    // close to lungeStopDistance regardless of how far away they
-                    // are. Walls clamp the travel instead of cancelling the dash.
+                    // Aimed lunge: lock onto the player at release and close to
+                    // lungeStopDistance regardless of how far away they are.
+                    // With lungeLead it aims where a flat-out runner will be by
+                    // the time the dash arrives; walls clamp the travel instead
+                    // of cancelling the dash.
                     Vector3 toPlayer = player.position - transform.position;
                     toPlayer.y = 0f;
                     float flat = toPlayer.magnitude;
+                    float stop = Mathf.Max(0f, node.lungeStopDistance);
                     if (flat > 1e-4f)
                     {
-                        fwd = toPlayer / flat;
-                        dash = Mathf.Max(0f, flat - Mathf.Max(0f, node.lungeStopDistance));
-                        if (node.lungeMaxDistance > 0f)
-                            dash = Mathf.Min(dash, node.lungeMaxDistance);
-                        transform.rotation = Quaternion.LookRotation(fwd, Vector3.up);
+                        Vector3 aim = toPlayer;
+                        float lead = Mathf.Clamp01(node.lungeLead);
+                        if (lead > 0f && node.lungeSpeed > 0.001f && flat > stop + 0.001f)
+                        {
+                            Vector3 pv = playerVelocity;
+                            pv.y = 0f;
+                            float speed = node.lungeSpeed;
+                            float a = speed * speed - pv.sqrMagnitude;
+                            if (a > 0.001f)
+                            {
+                                float b = 2f * (speed * stop - Vector3.Dot(toPlayer, pv));
+                                float c = stop * stop - flat * flat;
+                                float disc = b * b - 4f * a * c;
+                                if (disc > 0f)
+                                {
+                                    float intercept = (-b + Mathf.Sqrt(disc)) / (2f * a);
+                                    if (intercept > 0f) aim = toPlayer + pv * (intercept * lead);
+                                }
+                            }
+                        }
+                        float aimDist = aim.magnitude;
+                        if (aimDist > 1e-4f)
+                        {
+                            fwd = aim / aimDist;
+                            dash = Mathf.Max(0f, aimDist - stop);
+                            if (node.lungeMaxDistance > 0f)
+                                dash = Mathf.Min(dash, node.lungeMaxDistance);
+                            transform.rotation = Quaternion.LookRotation(fwd, Vector3.up);
+                        }
+                        else
+                        {
+                            fwd = FlatForward();
+                            dash = 0f;
+                        }
                     }
                     else
                     {

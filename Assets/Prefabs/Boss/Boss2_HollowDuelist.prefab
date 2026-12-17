@@ -46569,7 +46569,7 @@ MonoBehaviour:
   health: 340
   displayName: HOLLOW DUELIST
   walkSpeed: 1.35
-  runSpeed: 6.5
+  runSpeed: 7.2
   stopDistance: 4.6
   runThresholdDistance: 5
   acceleration: 14
@@ -46651,6 +46651,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0.25
     hitWindowEnd: 0.98
     shockwaveOnImpact: 0
@@ -46682,6 +46683,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0.25
     hitWindowEnd: 0.98
     shockwaveOnImpact: 0
@@ -46713,6 +46715,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0.2
     hitWindowEnd: 0.95
     shockwaveOnImpact: 0
@@ -46744,6 +46747,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
@@ -46775,6 +46779,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0.5
     hitWindowEnd: 0.95
     shockwaveOnImpact: 1
@@ -46806,6 +46811,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0.5
     hitWindowEnd: 0.95
     shockwaveOnImpact: 1
@@ -46837,6 +46843,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
@@ -46868,6 +46875,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0.2
     hitWindowEnd: 0.85
     shockwaveOnImpact: 0
@@ -46899,6 +46907,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
@@ -46930,6 +46939,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
@@ -46961,6 +46971,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 1
     hitWindowEnd: 1
     shockwaveOnImpact: 0
@@ -46992,6 +47003,7 @@ MonoBehaviour:
     lungeStopDistance: 2.4
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 1
     hitWindowStart: 0.15
     hitWindowEnd: 0.95
     shockwaveOnImpact: 0
@@ -47023,6 +47035,7 @@ MonoBehaviour:
     lungeStopDistance: 2
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 1
     hitWindowStart: 0.12
     hitWindowEnd: 0.92
     shockwaveOnImpact: 0
@@ -47054,6 +47067,7 @@ MonoBehaviour:
     lungeStopDistance: 1.8
     lungeSpeed: 32
     lungeMaxDistance: 0
+    lungeLead: 0
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0

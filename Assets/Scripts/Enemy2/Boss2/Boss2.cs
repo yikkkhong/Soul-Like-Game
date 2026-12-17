@@ -23,8 +23,8 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     [Header("Chase")]
     [Tooltip("Heavy, deliberate approach speed.")]
     public float walkSpeed = 1.35f;
-    [Tooltip("Charging speed once the player is far away; slightly above player run speed so the boss cannot be outrun forever.")]
-    public float runSpeed = 6.5f;
+    [Tooltip("Charging speed once the player is far away; above player run speed so the boss keeps closing the gap between attacks.")]
+    public float runSpeed = 7.2f;
     [Tooltip("The boss stops once it gets this close, then settles into its stance.")]
     public float stopDistance = 4.6f;
     [Tooltip("Beyond this distance the boss charges instead of walking; kept near stopDistance so it stays glued to a retreating player.")]
