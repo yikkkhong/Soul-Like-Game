@@ -20,6 +20,9 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     public float health = 600f;
     public string displayName = "Boss2";
 
+    [Header("Audio")]
+    public BossAudioController music;
+
     [Header("Chase")]
     [Tooltip("Heavy, deliberate approach speed.")]
     public float walkSpeed = 1.35f;
@@ -180,6 +183,9 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
             lastFloorY = groundY;
             groundOffset = transform.position.y - groundY;
         }
+
+        if (!music) music = GetComponent<BossAudioController>();
+        if (music) music.StartEncounter();
     }
 
     void Update()
@@ -393,6 +399,7 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
         Vector3 aimPoint = player ? player.position + Vector3.up * swordAimHeight : origin + transform.forward;
 
         int slots = flyingSwords != null ? flyingSwords.Length : 0;
+        bool launched = false;
         if (slots > 0 && player)
         {
             for (int attempt = 0; attempt < slots; attempt++)
@@ -403,9 +410,12 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
                 slot.gameObject.SetActive(true);
                 slot.Launch(this, origin, aimPoint);
                 nextSwordSlot = (index + 1) % slots;
+                launched = true;
                 break;
             }
         }
+        if (launched && blade && blade.impact && blade.impact.synth)
+            blade.impact.synth.Play(CombatSound.Boss2SwordThrow);
         swordsPending--;
         nextSwordLaunchAt = now + Mathf.Max(0.05f, swordThrowInterval);
         if (swordsPending <= 0)

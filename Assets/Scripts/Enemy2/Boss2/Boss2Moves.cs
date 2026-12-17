@@ -634,7 +634,7 @@ public partial class Boss2
         {
             if (rig) rig.TrailOn();
             if (blade && blade.impact && blade.impact.synth)
-                blade.impact.synth.Play(CombatSound.Swing);
+                blade.impact.synth.Play(CombatSound.Boss2Swing);
             activeDuration = Mathf.Max(0.0001f, node != null ? node.active : 0.14f);
             attackFrom = transform.position;
             attackTo = attackFrom;
@@ -730,7 +730,7 @@ public partial class Boss2
         if (next == Boss2MovePhase.Windup && node != null &&
             node.shockwaveOnImpact &&
             blade && blade.impact && blade.impact.synth)
-            blade.impact.synth.Play(CombatSound.Warning);
+            blade.impact.synth.Play(CombatSound.Boss2Windup);
 
         if (next == Boss2MovePhase.Impact) PlayImpact();
     }
@@ -747,7 +747,7 @@ public partial class Boss2
         if (slamVfx) slamVfx.Play(tip);
         if (blade && blade.impact)
         {
-            if (blade.impact.synth) blade.impact.synth.Play(CombatSound.Boom);
+            if (blade.impact.synth) blade.impact.synth.Play(CombatSound.Boss2Slam);
             blade.impact.Strike(tip, false);
             GroundBurst(tip, 18);
         }
@@ -912,5 +912,6 @@ public partial class Boss2
         }
         if (shockwave) shockwave.Cancel();
         CancelVolley();
+        if (music) music.EndEncounter();
     }
 }

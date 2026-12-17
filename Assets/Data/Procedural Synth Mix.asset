@@ -19,3 +19,21 @@ MonoBehaviour:
   dash: 0.45
   warning: 0.62
   boom: 0.95
+  swing: 0.55
+  meleeHit: 0.72
+  ignition: 0.6
+  powerUp: 0.8
+  shieldCrack: 0.85
+  boss2Swing: 0.82
+  boss2Windup: 0.86
+  boss2Slam: 1
+  boss2SwordThrow: 0.58
+  boss2PitchJitter: 0.05
+  boss2SwingSeconds: 0.46
+  boss2WindupSeconds: 1.15
+  boss2SlamSeconds: 0.98
+  boss2SwordThrowSeconds: 0.26
+  boss2SwingHz: 64
+  boss2WindupHz: 44
+  boss2SlamHz: 38
+  boss2SwordThrowHz: 1080
