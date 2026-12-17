@@ -46569,11 +46569,11 @@ MonoBehaviour:
   health: 340
   displayName: HOLLOW DUELIST
   walkSpeed: 1.35
-  runSpeed: 4.7
+  runSpeed: 6.5
   stopDistance: 4.6
-  runThresholdDistance: 7.5
-  acceleration: 3.5
-  deceleration: 4.5
+  runThresholdDistance: 5
+  acceleration: 14
+  deceleration: 20
   turnRate: 3.5
   approachRadius: 1.1
   turnSpeedThreshold: 0.05
@@ -46609,15 +46609,15 @@ MonoBehaviour:
   - {fileID: 4702565633195210459}
   swordCountMin: 2
   swordCountMax: 3
-  swordThrowInterval: 0.34
-  swordThrowLead: 0.08
-  swordFollowThrough: 0.16
+  swordThrowInterval: 0.46
+  swordThrowLead: 0.16
+  swordFollowThrough: 0.18
   swordStopDistance: 4.8
   swordDamage: 10
   swordHitstop: 0.05
-  swordSpeed: 22
+  swordSpeed: 38
   swordTurnRate: 60
-  swordLifetime: 2.5
+  swordLifetime: 1.8
   swordHitRadius: 0.5
   swordAimHeight: 1.1
   lightSlashDamage: 12
@@ -46649,6 +46649,8 @@ MonoBehaviour:
     lunge: 0
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0.25
     hitWindowEnd: 0.98
     shockwaveOnImpact: 0
@@ -46678,6 +46680,8 @@ MonoBehaviour:
     lunge: 0
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0.25
     hitWindowEnd: 0.98
     shockwaveOnImpact: 0
@@ -46707,6 +46711,8 @@ MonoBehaviour:
     lunge: 0.45
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0.2
     hitWindowEnd: 0.95
     shockwaveOnImpact: 0
@@ -46736,6 +46742,8 @@ MonoBehaviour:
     lunge: 0
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
@@ -46765,6 +46773,8 @@ MonoBehaviour:
     lunge: 2.1
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0.5
     hitWindowEnd: 0.95
     shockwaveOnImpact: 1
@@ -46794,6 +46804,8 @@ MonoBehaviour:
     lunge: 1.8
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0.5
     hitWindowEnd: 0.95
     shockwaveOnImpact: 1
@@ -46823,6 +46835,8 @@ MonoBehaviour:
     lunge: 0
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
@@ -46852,6 +46866,8 @@ MonoBehaviour:
     lunge: 3.4
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0.2
     hitWindowEnd: 0.85
     shockwaveOnImpact: 0
@@ -46881,6 +46897,8 @@ MonoBehaviour:
     lunge: 0
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
@@ -46910,6 +46928,8 @@ MonoBehaviour:
     lunge: 0
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
@@ -46928,8 +46948,8 @@ MonoBehaviour:
     slot: 0
     band: 2
     enabled: 1
-    windup: 0.7
-    active: 0.92
+    windup: 0.75
+    active: 1.26
     impact: 0
     recover: 0.95
     chainAt: 0.5
@@ -46939,20 +46959,22 @@ MonoBehaviour:
     lunge: 0
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 1
     hitWindowEnd: 1
     shockwaveOnImpact: 0
     bladeHit: 0
     flyingSwordsOnActive: 1
     onHit: 
-    onWhiff: 
+    onWhiff: 0c000000
     finisher: 14
-    chainChance: 0
-    chainArc: 120
-    chainRange: 6
-    maxLinks: 1
-    weight: 0.3
-    cooldown: 8
+    chainChance: 0.6
+    chainArc: 360
+    chainRange: 40
+    maxLinks: 2
+    weight: 0.25
+    cooldown: 9
   - id: 12
     slot: 0
     band: 2
@@ -46965,9 +46987,11 @@ MonoBehaviour:
     damage: 22
     hitstop: 0.1
     bladeRadiusScale: 1.3
-    lunge: 12.5
+    lunge: 0
     lungeAtPlayer: 1
     lungeStopDistance: 2.4
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0.15
     hitWindowEnd: 0.95
     shockwaveOnImpact: 0
@@ -46994,9 +47018,11 @@ MonoBehaviour:
     damage: 18
     hitstop: 0.09
     bladeRadiusScale: 1.05
-    lunge: 8
+    lunge: 0
     lungeAtPlayer: 1
     lungeStopDistance: 2
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0.12
     hitWindowEnd: 0.92
     shockwaveOnImpact: 0
@@ -47026,6 +47052,8 @@ MonoBehaviour:
     lunge: 0
     lungeAtPlayer: 0
     lungeStopDistance: 1.8
+    lungeSpeed: 32
+    lungeMaxDistance: 0
     hitWindowStart: 0
     hitWindowEnd: 0
     shockwaveOnImpact: 0
@@ -47050,6 +47078,9 @@ MonoBehaviour:
   volleyRetreatWeight: 1.5
   backTurnDotMin: 0.35
   retreatSpeedThreshold: 1.8
+  breathChance: 0.35
+  breathDurationMin: 0.6
+  breathDurationMax: 1.1
   logMoves: 0
 --- !u!114 &5477306173984635777
 MonoBehaviour:

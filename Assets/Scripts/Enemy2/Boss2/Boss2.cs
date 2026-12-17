@@ -23,14 +23,16 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     [Header("Chase")]
     [Tooltip("Heavy, deliberate approach speed.")]
     public float walkSpeed = 1.35f;
-    [Tooltip("Charging speed once the player is far away.")]
-    public float runSpeed = 2.7f;
+    [Tooltip("Charging speed once the player is far away; slightly above player run speed so the boss cannot be outrun forever.")]
+    public float runSpeed = 6.5f;
     [Tooltip("The boss stops once it gets this close, then settles into its stance.")]
     public float stopDistance = 4.6f;
-    [Tooltip("Beyond this distance the boss charges instead of walking.")]
-    public float runThresholdDistance = 11f;
-    public float acceleration = 3.5f;
-    public float deceleration = 4.5f;
+    [Tooltip("Beyond this distance the boss charges instead of walking; kept near stopDistance so it stays glued to a retreating player.")]
+    public float runThresholdDistance = 5f;
+    [Tooltip("How quickly the boss reaches its walk/run speed (lets it snap onto a fleeing player).")]
+    public float acceleration = 14f;
+    [Tooltip("How quickly the boss settles back to a stop so a fast charge does not overshoot.")]
+    public float deceleration = 20f;
     [Tooltip("Yaw rate while walking (degrees-ish, used as an exponential rate).")]
     public float turnRate = 3.5f;
     [Tooltip("Distance over which the last approach eases to a stop.")]
@@ -99,21 +101,21 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     [Tooltip("Maximum number of swords thrown in one volley (chosen randomly each cast).")]
     [Min(0)] public int swordCountMax = 3;
     [Tooltip("Seconds between consecutive sword throws.")]
-    [Min(0.05f)] public float swordThrowInterval = 0.34f;
-    [Tooltip("Seconds from the start of Active until the first sword leaves the hand.")]
-    [Min(0f)] public float swordThrowLead = 0.08f;
+    [Min(0.05f)] public float swordThrowInterval = 0.46f;
+    [Tooltip("Seconds from the start of Active until the first sword leaves the hand (covers the first cross-body sweep).")]
+    [Min(0f)] public float swordThrowLead = 0.16f;
     [Tooltip("Seconds held after the last throw before the boss starts recovering.")]
-    [Min(0f)] public float swordFollowThrough = 0.16f;
+    [Min(0f)] public float swordFollowThrough = 0.18f;
     [Tooltip("Flat distance below which the player counts as closing in: remaining throws stop immediately.")]
     [Min(0f)] public float swordStopDistance = 4.8f;
     [Min(0f)] public float swordDamage = 10f;
     [Min(0f)] public float swordHitstop = 0.05f;
     [Tooltip("Flight speed of thrown swords (metres per second).")]
-    [Min(0.1f)] public float swordSpeed = 22f;
+    [Min(0.1f)] public float swordSpeed = 38f;
     [Tooltip("Maximum steering rate while flying toward the player (degrees per second).")]
     [Min(0f)] public float swordTurnRate = 60f;
     [Tooltip("Seconds before a sword that missed everything dissolves and returns to its slot.")]
-    [Min(0.1f)] public float swordLifetime = 2.5f;
+    [Min(0.1f)] public float swordLifetime = 1.8f;
     [Min(0.05f)] public float swordHitRadius = 0.5f;
     [Tooltip("Height above the player's feet the swords aim for.")]
     public float swordAimHeight = 1.1f;
@@ -131,8 +133,10 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     float nextSwordLaunchAt;
     float volleyStopAt = float.PositiveInfinity;
     int nextSwordSlot;
+    float activeDuration = 0.14f;
     readonly RaycastHit[] groundHits = new RaycastHit[8];
     readonly RaycastHit[] stepHits = new RaycastHit[8];
+    readonly RaycastHit[] lungeHits = new RaycastHit[16];
 
 
     public float Health => health;
@@ -241,7 +245,7 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
                     break;
                 }
 
-                float h = Mathf.Clamp01(t / Mathf.Max(0.0001f, node.active));
+                float h = Mathf.Clamp01(t / Mathf.Max(0.0001f, activeDuration));
                 if (rig) rig.PlayMove(node.id, phase, h);
                 if (node.flyingSwordsOnActive)
                 {
@@ -254,8 +258,19 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
                         break;
                     }
                 }
-                if (node.lunge > 0f)
+                if (node.lunge > 0f || node.lungeAtPlayer)
+                {
                     transform.position = Vector3.Lerp(attackFrom, attackTo, Mathf.SmoothStep(0f, 1f, h));
+                    // Long aimed rushes can cross uneven ground; keep the body
+                    // planted on the floor under it throughout the dash.
+                    if (hasGround && SampleGround(out float floorY))
+                    {
+                        lastFloorY = floorY;
+                        Vector3 grounded = transform.position;
+                        grounded.y = floorY + groundOffset;
+                        transform.position = grounded;
+                    }
+                }
 
                 if (!outcomeFinal && node.bladeHit && h >= node.hitWindowStart && h <= node.hitWindowEnd)
                 {
@@ -270,7 +285,7 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
                     }
                 }
 
-                if (t >= node.active)
+                if (t >= activeDuration)
                 {
                     if (outcome == Boss2MoveOutcome.Pending)
                     {
@@ -474,7 +489,10 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
         float target = 0f;
         if (distance > stopDistance)
         {
-            target = distance >= runThresholdDistance ? runSpeed : walkSpeed;
+            // Catching breath: move deliberately at a walk instead of charging.
+            bool breathing = now < breathUntil;
+            bool charging = !breathing && distance >= runThresholdDistance;
+            target = charging ? runSpeed : walkSpeed;
             target *= Mathf.Clamp01((distance - stopDistance) / Mathf.Max(0.1f, approachRadius));
             target *= drive;
         }
@@ -547,6 +565,40 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
                 blendTime = locomotionBlend
             });
         }
+    }
+
+    Vector3 FlatForward()
+    {
+        Vector3 fwd = transform.forward;
+        fwd.y = 0f;
+        if (fwd.sqrMagnitude < 1e-5f) fwd = Vector3.forward;
+        fwd.Normalize();
+        return fwd;
+    }
+
+    // Distance an aimed lunge can travel along direction before the boss body
+    // (same capsule as Blocked) touches a wall. Lets long rushes stop short of
+    // obstacles instead of tunnelling or cancelling the whole dash.
+    float FreeLungeDistance(Vector3 direction, float maxDistance)
+    {
+        if (maxDistance <= 0f) return 0f;
+        Vector3 low = transform.position + Vector3.up * 1.0f;
+        Vector3 high = transform.position + Vector3.up * 3.4f;
+        int count = Physics.CapsuleCastNonAlloc(low, high, 1.1f, direction, lungeHits,
+            maxDistance + 0.06f, ~0, QueryTriggerInteraction.Ignore);
+        float allowed = maxDistance;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit hit = lungeHits[i];
+            if (!hit.collider) continue;
+            Transform other = hit.collider.transform;
+            if (other == transform || other.IsChildOf(transform)) continue;
+            if (player && (other == player || other.IsChildOf(player))) continue;
+            if (Mathf.Abs(hit.normal.y) > 0.55f) continue;
+            float reach = Mathf.Max(0f, hit.distance - 0.04f);
+            if (reach < allowed) allowed = reach;
+        }
+        return allowed;
     }
 
     bool Blocked(Vector3 direction, float distance, out Vector3 normal)

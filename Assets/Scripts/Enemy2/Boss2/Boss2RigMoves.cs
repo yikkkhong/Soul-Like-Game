@@ -326,13 +326,13 @@ public partial class Boss2Rig
         return p;
     }
 
-    // Far volley: the off-hand draws back by the head while the blade is held
-    // low, then whips forward once per sword. Timing is fed from Boss2 so every
-    // release lands on the same beat the sword leaves the hand.
+    // Far volley: the free hand reaches wide out to the side, then slices
+    // across the front of the body once per sword; the blade stays held back.
+    // Timing is fed from Boss2 so every release lands at the end of a sweep.
     int volleyThrows = 3;
-    float volleyActiveDuration = 0.92f;
-    float volleyLead = 0.08f;
-    float volleyInterval = 0.34f;
+    float volleyActiveDuration = 1.26f;
+    float volleyLead = 0.16f;
+    float volleyInterval = 0.46f;
 
     public void SetVolleyTiming(int throws, float activeDuration, float lead, float interval)
     {
@@ -387,18 +387,19 @@ public partial class Boss2Rig
     Pose VolleyWindupPose()
     {
         Pose p = RestPose();
-        p.bodyOffset = new Vector3(0f, 0.05f, -0.14f);
-        p.body = new Vector3(-9f, 22f, -5f);
-        p.torso = new Vector3(-6f, 18f, -4f);
-        p.head = new Vector3(5f, -28f, 3f);
+        p.bodyOffset = new Vector3(-0.03f, 0.04f, -0.14f);
+        p.body = new Vector3(-6f, -18f, -4f);
+        p.torso = new Vector3(-4f, -4f, -3f);
+        p.head = new Vector3(4f, 17f, 3f);
         p.skirt = new Vector3(-10f, 0f, 0f);
         p.shoulderR = new Vector3(-8f, 0f, 12f);
-        p.shoulderL = new Vector3(8f, 0f, 16f);
         p.armR = new Vector3(-30f, 0f, 26f);
         p.elbowR = new Vector3(76f, 0f, 0f);
-        p.armL = new Vector3(132f, 0f, 24f);
-        p.elbowL = new Vector3(104f, 0f, 0f);
-        p.handL = new Vector3(-16f, 0f, 0f);
+        // Off-hand stretched straight out to the left, open toward the player.
+        p.shoulderL = new Vector3(-75f, 0f, 0f);
+        p.armL = new Vector3(0f, 0f, 0f);
+        p.elbowL = new Vector3(0f, 0f, 0f);
+        p.handL = new Vector3(-24f, 0f, 0f);
         p.blade = new Vector3(-0.46f, 0.32f, 0.83f).normalized;
         p.thighL = new Vector3(-34f, 0f, 0f);
         p.shinL = new Vector3(30f, 0f, 0f);
@@ -410,18 +411,19 @@ public partial class Boss2Rig
     Pose VolleyCastPose()
     {
         Pose p = RestPose();
-        p.bodyOffset = new Vector3(0f, -0.04f, 0.10f);
-        p.body = new Vector3(8f, -20f, 5f);
-        p.torso = new Vector3(6f, -18f, 4f);
-        p.head = new Vector3(-4f, 28f, -3f);
+        p.bodyOffset = new Vector3(0.03f, -0.04f, 0.12f);
+        p.body = new Vector3(-6f, 18f, -4f);
+        p.torso = new Vector3(-4f, 10f, -3f);
+        p.head = new Vector3(4f, -21f, 3f);
         p.skirt = new Vector3(10f, 0f, 0f);
         p.shoulderR = new Vector3(-4f, 0f, 8f);
-        p.shoulderL = new Vector3(10f, 0f, -8f);
         p.armR = new Vector3(-22f, 0f, 34f);
         p.elbowR = new Vector3(70f, 0f, 0f);
-        p.armL = new Vector3(78f, 0f, -22f);
-        p.elbowL = new Vector3(6f, 0f, 0f);
-        p.handL = new Vector3(16f, 0f, 0f);
+        // Off-hand finishes the sweep across the front of the chest to the right.
+        p.shoulderL = new Vector3(-60f, 0f, 45f);
+        p.armL = new Vector3(-30f, 0f, 0f);
+        p.elbowL = new Vector3(20f, 0f, 0f);
+        p.handL = new Vector3(22f, 0f, 0f);
         p.blade = new Vector3(-0.28f, 0.44f, 0.85f).normalized;
         p.thighL = new Vector3(-38f, 0f, 0f);
         p.shinL = new Vector3(26f, 0f, 0f);

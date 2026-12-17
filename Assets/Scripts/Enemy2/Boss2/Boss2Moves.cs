@@ -52,11 +52,16 @@ public class Boss2MoveNode
     [Min(0f)] public float hitstop = 0.07f;
     [Tooltip("Multiplier on Boss2.bladeHitRadius while this node is swinging.")]
     [Min(0.01f)] public float bladeRadiusScale = 1f;
+    [Tooltip("Fixed dash distance (metres). Ignored when lungeAtPlayer is on.")]
     [Min(0f)] public float lunge = 0f;
-    [Tooltip("Aims the lunge at the player and shortens it to stop lungeStopDistance short of them.")]
+    [Tooltip("Locks onto the player's position at Active entry and closes to lungeStopDistance, with no fixed distance cap.")]
     public bool lungeAtPlayer = false;
     [Tooltip("Flat distance from the player at which an aimed lunge stops (metres).")]
     [Min(0f)] public float lungeStopDistance = 1.8f;
+    [Tooltip("Aimed-lunge travel speed (m/s) used to stretch Active time over distance. 0 keeps node.active fixed.")]
+    [Min(0f)] public float lungeSpeed = 32f;
+    [Tooltip("Optional safety cap on aimed-lunge distance (metres). 0 means unlimited.")]
+    [Min(0f)] public float lungeMaxDistance = 0f;
     [Range(0f, 1f)] public float hitWindowStart = 0.25f;
     [Range(0f, 1f)] public float hitWindowEnd = 0.98f;
     [Tooltip("Charges the ground shockwave during Windup and releases it on Impact.")]
@@ -140,6 +145,14 @@ public partial class Boss2
     [Tooltip("Outward speed (m/s) above which the player counts as retreating.")]
     [Min(0f)] public float retreatSpeedThreshold = 1.8f;
 
+    [Header("Move Tree / Pacing")]
+    [Tooltip("Chance after a Finisher to catch breath (slow walk, no new move starts).")]
+    [Range(0f, 1f)] public float breathChance = 0.35f;
+    [Tooltip("Shortest catch-breath pause after a Finisher, in seconds.")]
+    [Min(0f)] public float breathDurationMin = 0.6f;
+    [Tooltip("Longest catch-breath pause after a Finisher, in seconds.")]
+    [Min(0f)] public float breathDurationMax = 1.1f;
+
     [Header("Move Tree / Debug")]
     [Tooltip("Logs every node, phase and chain decision to the console.")]
     public bool logMoves = false;
@@ -162,6 +175,7 @@ public partial class Boss2
     Boss2MoveId lastPickedId = Boss2MoveId.None;
     Boss2Band lastBand = Boss2Band.Melee;
     Vector3 attackFrom, attackTo;
+    float breathUntil = -1f;
 
     public string DebugSignature
     {
@@ -303,22 +317,22 @@ public partial class Boss2
             new Boss2MoveNode
             {
                 id = Boss2MoveId.Far_Volley, slot = Boss2MoveSlot.Opener, band = Boss2Band.Far,
-                windup = 0.70f, active = 0.92f, impact = 0f, recover = 0.95f, chainAt = 0.5f,
+                windup = 0.75f, active = 1.26f, impact = 0f, recover = 0.95f, chainAt = 0.5f,
                 damage = 0f, hitstop = 0f, bladeRadiusScale = 1f, lunge = 0f,
                 lungeAtPlayer = false, lungeStopDistance = 1.8f,
                 hitWindowStart = 1f, hitWindowEnd = 1f, bladeHit = false, flyingSwordsOnActive = true,
                 onHit = new Boss2MoveId[0],
-                onWhiff = new Boss2MoveId[0],
+                onWhiff = new[] { Boss2MoveId.Far_RushCut },
                 finisher = Boss2MoveId.Far_Finisher,
-                chainChance = 0f, chainArc = 120f, chainRange = 6f, maxLinks = 1,
-                weight = 0.3f, cooldown = 8.0f
+                chainChance = 0.6f, chainArc = 360f, chainRange = 40f, maxLinks = 2,
+                weight = 0.25f, cooldown = 9.0f
             },
             new Boss2MoveNode
             {
                 id = Boss2MoveId.Far_RushCut, slot = Boss2MoveSlot.Opener, band = Boss2Band.Far,
                 windup = 0.55f, active = 0.36f, impact = 0f, recover = 0.85f, chainAt = 0.5f,
-                damage = 22f, hitstop = 0.10f, bladeRadiusScale = 1.3f, lunge = 12.5f,
-                lungeAtPlayer = true, lungeStopDistance = 2.4f,
+                damage = 22f, hitstop = 0.10f, bladeRadiusScale = 1.3f, lunge = 0f,
+                lungeAtPlayer = true, lungeStopDistance = 2.4f, lungeSpeed = 32f, lungeMaxDistance = 0f,
                 hitWindowStart = 0.15f, hitWindowEnd = 0.95f,
                 onHit = new[] { Boss2MoveId.Far_RushDirect },
                 onWhiff = new Boss2MoveId[0],
@@ -330,8 +344,8 @@ public partial class Boss2
             {
                 id = Boss2MoveId.Far_RushDirect, slot = Boss2MoveSlot.FollowUp, band = Boss2Band.Far,
                 windup = 0.36f, active = 0.24f, impact = 0f, recover = 0.80f, chainAt = 0.5f,
-                damage = 18f, hitstop = 0.09f, bladeRadiusScale = 1.05f, lunge = 8.0f,
-                lungeAtPlayer = true, lungeStopDistance = 2.0f,
+                damage = 18f, hitstop = 0.09f, bladeRadiusScale = 1.05f, lunge = 0f,
+                lungeAtPlayer = true, lungeStopDistance = 2.0f, lungeSpeed = 32f, lungeMaxDistance = 0f,
                 hitWindowStart = 0.12f, hitWindowEnd = 0.92f,
                 onHit = new Boss2MoveId[0],
                 onWhiff = new Boss2MoveId[0],
@@ -384,6 +398,7 @@ public partial class Boss2
         chainReadyAt = ready;
         lastBand = Boss2Band.Melee;
         lastPickedId = Boss2MoveId.None;
+        breathUntil = -1f;
         chainDepth = 0;
         currentNode = null;
         phase = Boss2MovePhase.Recover;
@@ -563,6 +578,7 @@ public partial class Boss2
     {
         chainDepth = chained ? chainDepth + 1 : 1;
         if (!chained && node.slot == Boss2MoveSlot.Opener) lastPickedId = node.id;
+        breathUntil = -1f;
         currentNode = node;
         chainEvaluated = false;
         outcome = Boss2MoveOutcome.Pending;
@@ -597,50 +613,59 @@ public partial class Boss2
             if (rig) rig.TrailOn();
             if (blade && blade.impact && blade.impact.synth)
                 blade.impact.synth.Play(CombatSound.Swing);
+            activeDuration = Mathf.Max(0.0001f, node != null ? node.active : 0.14f);
             attackFrom = transform.position;
             attackTo = attackFrom;
-            if (node != null && node.lunge > 0f)
+            if (node != null && (node.lunge > 0f || node.lungeAtPlayer))
             {
                 Vector3 fwd;
-                float dash = node.lunge;
+                float dash = 0f;
                 if (node.lungeAtPlayer && player)
                 {
-                    // Far rush tracks the player through windup and then picks
-                    // the exact dash line on release, shortening the travel so
-                    // it always closes to lungeStopDistance instead of whiffing
-                    // short at max range.
+                    // Aimed lunge: lock onto the player's position at release and
+                    // close to lungeStopDistance regardless of how far away they
+                    // are. Walls clamp the travel instead of cancelling the dash.
                     Vector3 toPlayer = player.position - transform.position;
                     toPlayer.y = 0f;
                     float flat = toPlayer.magnitude;
                     if (flat > 1e-4f)
                     {
                         fwd = toPlayer / flat;
-                        dash = Mathf.Min(node.lunge, Mathf.Max(0f, flat - Mathf.Max(0f, node.lungeStopDistance)));
+                        dash = Mathf.Max(0f, flat - Mathf.Max(0f, node.lungeStopDistance));
+                        if (node.lungeMaxDistance > 0f)
+                            dash = Mathf.Min(dash, node.lungeMaxDistance);
                         transform.rotation = Quaternion.LookRotation(fwd, Vector3.up);
                     }
                     else
                     {
-                        fwd = transform.forward;
-                        fwd.y = 0f;
-                        if (fwd.sqrMagnitude < 1e-5f) fwd = Vector3.forward;
-                        fwd.Normalize();
+                        fwd = FlatForward();
                         dash = 0f;
                     }
+                    if (dash > 0.001f)
+                        dash = FreeLungeDistance(fwd, dash);
+                    if (dash > 0.001f && node.lungeSpeed > 0f)
+                        activeDuration = Mathf.Max(activeDuration, dash / node.lungeSpeed);
                 }
                 else
                 {
-                    fwd = transform.forward;
-                    fwd.y = 0f;
-                    if (fwd.sqrMagnitude < 1e-5f) fwd = Vector3.forward;
-                    fwd.Normalize();
+                    fwd = FlatForward();
+                    dash = node.lunge;
+                    if (dash > 0.001f && Blocked(fwd, dash, out _))
+                        dash = 0f;
                 }
-                if (dash > 0.001f && !Blocked(fwd, dash, out _))
+                if (dash > 0.001f)
                     attackTo = attackFrom + fwd * dash;
             }
             if (node != null && node.flyingSwordsOnActive)
             {
                 StartVolley(now);
-                if (rig) rig.SetVolleyTiming(swordsTotal, node.active, swordThrowLead, swordThrowInterval);
+                // Active spans every throw plus its follow-through, even if the
+                // Inspector count or spacing is raised past the node's default.
+                float volleyDuration = Mathf.Max(0f, swordThrowLead) +
+                    Mathf.Max(0, swordsTotal - 1) * Mathf.Max(0.05f, swordThrowInterval) +
+                    Mathf.Max(0f, swordFollowThrough);
+                activeDuration = Mathf.Max(activeDuration, volleyDuration);
+                if (rig) rig.SetVolleyTiming(swordsTotal, activeDuration, swordThrowLead, swordThrowInterval);
             }
         }
         else if (rig)
@@ -782,7 +807,19 @@ public partial class Boss2
         if (node != null)
         {
             MarkReady(node, now);
-            if (node.slot == Boss2MoveSlot.Finisher) chainReadyAt = now + Mathf.Max(0f, node.cooldown);
+            if (node.slot == Boss2MoveSlot.Finisher)
+            {
+                chainReadyAt = now + Mathf.Max(0f, node.cooldown);
+                if (node.id != poiseBreakFinisher && breathChance > 0f &&
+                    UnityEngine.Random.value < breathChance)
+                {
+                    float lo = Mathf.Max(0f, breathDurationMin);
+                    float hi = Mathf.Max(lo, breathDurationMax);
+                    float pause = lo == hi ? lo : UnityEngine.Random.Range(lo, hi);
+                    breathUntil = now + pause;
+                    chainReadyAt = Mathf.Max(chainReadyAt, breathUntil);
+                }
+            }
             if (node.id == poiseBreakFinisher)
             {
                 poise = maxPoise;
