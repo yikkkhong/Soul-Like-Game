@@ -86,6 +86,8 @@ public class Boss2MoveNode
     [Tooltip("Flat distance beyond which the player counts as having left the chain.")]
     [Min(0f)] public float chainRange = 5.6f;
     [Min(1)] public int maxLinks = 3;
+    [Tooltip("Only chain a non-hit follow-up while the player is moving away from the boss.")]
+    public bool whiffChainRetreatOnly = false;
 
     [Header("Selection")]
     [Min(0f)] public float weight = 1f;
@@ -337,9 +339,10 @@ public partial class Boss2
                 lungeAtPlayer = true, lungeStopDistance = 2.4f, lungeSpeed = 32f, lungeMaxDistance = 0f, lungeLead = 1f,
                 hitWindowStart = 0.15f, hitWindowEnd = 0.95f,
                 onHit = new[] { Boss2MoveId.Far_RushDirect },
-                onWhiff = new Boss2MoveId[0],
+                onWhiff = new[] { Boss2MoveId.Far_RushDirect },
                 finisher = Boss2MoveId.Far_Finisher,
-                chainChance = 1f, chainArc = 120f, chainRange = 9.5f, maxLinks = 3,
+                chainChance = 1f, chainArc = 360f, chainRange = 40f, maxLinks = 3,
+                whiffChainRetreatOnly = true,
                 weight = 1f, cooldown = 3.0f
             },
             new Boss2MoveNode
@@ -350,9 +353,10 @@ public partial class Boss2
                 lungeAtPlayer = true, lungeStopDistance = 2.0f, lungeSpeed = 32f, lungeMaxDistance = 0f, lungeLead = 1f,
                 hitWindowStart = 0.12f, hitWindowEnd = 0.92f,
                 onHit = new Boss2MoveId[0],
-                onWhiff = new Boss2MoveId[0],
+                onWhiff = new[] { Boss2MoveId.Far_Volley },
                 finisher = Boss2MoveId.Far_Finisher,
-                chainChance = 1f, chainArc = 120f, chainRange = 8f, maxLinks = 3,
+                chainChance = 1f, chainArc = 360f, chainRange = 40f, maxLinks = 3,
+                whiffChainRetreatOnly = true,
                 weight = 1f, cooldown = 2.4f
             },
             new Boss2MoveNode
@@ -522,6 +526,20 @@ public partial class Boss2
         return multiplier;
     }
 
+    // Outward player speed above the same retreat threshold the far-band
+    // weights use. Whiff escalation only continues while the player retreats,
+    // so stopping or turning back in keeps the recovery opening.
+    bool PlayerRetreating()
+    {
+        if (!player) return false;
+        Vector3 toPlayer = player.position - transform.position;
+        toPlayer.y = 0f;
+        if (toPlayer.sqrMagnitude < 1e-4f) return false;
+        Vector3 velocity = playerVelocity;
+        velocity.y = 0f;
+        return Vector3.Dot(velocity, toPlayer.normalized) > retreatSpeedThreshold;
+    }
+
     // True while the player is still inside this node's front cone and reach.
     bool PlayerInChainZone(Boss2MoveNode node)
     {
@@ -540,6 +558,8 @@ public partial class Boss2
     {
         Boss2MoveId[] options = outcome == Boss2MoveOutcome.Hit ? node.onHit : node.onWhiff;
         if (options == null || options.Length == 0) return Boss2MoveId.None;
+        if (outcome != Boss2MoveOutcome.Hit && node.whiffChainRetreatOnly && !PlayerRetreating())
+            return Boss2MoveId.None;
         if (UnityEngine.Random.value > node.chainChance) return Boss2MoveId.None;
         if (!PlayerInChainZone(node)) return Boss2MoveId.None;
 

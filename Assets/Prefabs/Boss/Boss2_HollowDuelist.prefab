@@ -46664,6 +46664,7 @@ MonoBehaviour:
     chainArc: 120
     chainRange: 5.6
     maxLinks: 3
+    whiffChainRetreatOnly: 0
     weight: 1
     cooldown: 0.7
   - id: 2
@@ -46696,6 +46697,7 @@ MonoBehaviour:
     chainArc: 120
     chainRange: 5.6
     maxLinks: 3
+    whiffChainRetreatOnly: 0
     weight: 1
     cooldown: 0.9
   - id: 6
@@ -46728,6 +46730,7 @@ MonoBehaviour:
     chainArc: 130
     chainRange: 5.6
     maxLinks: 4
+    whiffChainRetreatOnly: 0
     weight: 1
     cooldown: 0.5
   - id: 3
@@ -46760,6 +46763,7 @@ MonoBehaviour:
     chainArc: 0
     chainRange: 0
     maxLinks: 1
+    whiffChainRetreatOnly: 0
     weight: 0
     cooldown: 0.45
   - id: 4
@@ -46792,6 +46796,7 @@ MonoBehaviour:
     chainArc: 120
     chainRange: 9
     maxLinks: 3
+    whiffChainRetreatOnly: 0
     weight: 1
     cooldown: 1.8
   - id: 7
@@ -46824,6 +46829,7 @@ MonoBehaviour:
     chainArc: 120
     chainRange: 8.5
     maxLinks: 4
+    whiffChainRetreatOnly: 0
     weight: 1
     cooldown: 2.2
   - id: 5
@@ -46856,6 +46862,7 @@ MonoBehaviour:
     chainArc: 0
     chainRange: 0
     maxLinks: 1
+    whiffChainRetreatOnly: 0
     weight: 0
     cooldown: 0.6
   - id: 8
@@ -46888,6 +46895,7 @@ MonoBehaviour:
     chainArc: 100
     chainRange: 6.5
     maxLinks: 3
+    whiffChainRetreatOnly: 0
     weight: 1
     cooldown: 1.6
   - id: 9
@@ -46920,6 +46928,7 @@ MonoBehaviour:
     chainArc: 0
     chainRange: 0
     maxLinks: 1
+    whiffChainRetreatOnly: 0
     weight: 0
     cooldown: 0.5
   - id: 10
@@ -46952,6 +46961,7 @@ MonoBehaviour:
     chainArc: 0
     chainRange: 0
     maxLinks: 1
+    whiffChainRetreatOnly: 0
     weight: 0
     cooldown: 0.35
   - id: 11
@@ -46984,6 +46994,7 @@ MonoBehaviour:
     chainArc: 360
     chainRange: 40
     maxLinks: 2
+    whiffChainRetreatOnly: 0
     weight: 0.25
     cooldown: 9
   - id: 12
@@ -47010,12 +47021,13 @@ MonoBehaviour:
     bladeHit: 1
     flyingSwordsOnActive: 0
     onHit: 0d000000
-    onWhiff: 
+    onWhiff: 0d000000
     finisher: 14
     chainChance: 1
-    chainArc: 120
-    chainRange: 9.5
+    chainArc: 360
+    chainRange: 40
     maxLinks: 3
+    whiffChainRetreatOnly: 1
     weight: 1
     cooldown: 3
   - id: 13
@@ -47042,12 +47054,13 @@ MonoBehaviour:
     bladeHit: 1
     flyingSwordsOnActive: 0
     onHit: 
-    onWhiff: 
+    onWhiff: 0b000000
     finisher: 14
     chainChance: 1
-    chainArc: 120
-    chainRange: 8
+    chainArc: 360
+    chainRange: 40
     maxLinks: 3
+    whiffChainRetreatOnly: 1
     weight: 1
     cooldown: 2.4
   - id: 14
@@ -47080,6 +47093,7 @@ MonoBehaviour:
     chainArc: 0
     chainRange: 0
     maxLinks: 1
+    whiffChainRetreatOnly: 0
     weight: 0
     cooldown: 0.5
   maxPoise: 120
