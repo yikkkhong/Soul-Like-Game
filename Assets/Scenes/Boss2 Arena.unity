@@ -8058,9 +8058,13 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 860658216}
     m_Modifications:
+    - target: {fileID: 2437803850579222941, guid: 69cac5cbed4e42f4c9cbaf2ef1efa3d5, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3993939032408968667, guid: 69cac5cbed4e42f4c9cbaf2ef1efa3d5, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -3.7
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3993939032408968667, guid: 69cac5cbed4e42f4c9cbaf2ef1efa3d5, type: 3}
       propertyPath: m_LocalPosition.y
@@ -8068,7 +8072,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3993939032408968667, guid: 69cac5cbed4e42f4c9cbaf2ef1efa3d5, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 10.2
+      value: -8
       objectReference: {fileID: 0}
     - target: {fileID: 3993939032408968667, guid: 69cac5cbed4e42f4c9cbaf2ef1efa3d5, type: 3}
       propertyPath: m_LocalRotation.w
@@ -8098,13 +8102,17 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4658653418801001024, guid: 69cac5cbed4e42f4c9cbaf2ef1efa3d5, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8117624526928311289, guid: 69cac5cbed4e42f4c9cbaf2ef1efa3d5, type: 3}
       propertyPath: m_Name
       value: Boss2
       objectReference: {fileID: 0}
     - target: {fileID: 8117624526928311289, guid: 69cac5cbed4e42f4c9cbaf2ef1efa3d5, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -8117,7 +8125,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 1444764036}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5361432eb4df4d1488f0a3b6353a1599, type: 3}
   m_Name: 

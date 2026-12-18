@@ -30,6 +30,7 @@ namespace Soul
         public string arenaSceneName = "Boss2 Arena";
         public string arenaRootName = "Boss2 Arena";
         public string bossRootName = "Boss2";
+        [Tooltip("Player crossing this marker wakes the dormant boss and starts the duel.")]
         public Transform entryMarker;
         [Tooltip("Loads the additive arena during Main Map start (hidden) so opening the gate has no scene-load hitch.")]
         public bool preloadArenaOnStart = true;
@@ -41,6 +42,8 @@ namespace Soul
         enum GateState { Closed, Opening, WaitingForEntry, Fighting }
         GateState state;
         Boss2 boss;
+        Boss2Rig bossRig;
+        BossAudioController bossAudio;
         BossHud bossHud;
         Collider membraneCollider;
         Coroutine preloadRoutine;
@@ -94,6 +97,11 @@ namespace Soul
             }
             else if (state == GateState.WaitingForEntry)
             {
+                if (bossRig)
+                {
+                    bossRig.Drift(TimeManager.GameTime);
+                    bossRig.Idle(Time.time);
+                }
                 if (player && entryMarker && player.position.z >= entryMarker.position.z)
                     ActivateBoss();
             }
@@ -207,7 +215,15 @@ namespace Soul
             boss = bossObject.GetComponent<Boss2>();
             if (!boss) return false;
             boss.player = player;
-            bossObject.SetActive(false);
+            boss.enabled = false;
+            bossAudio = null;
+            foreach (BossAudioController audio in bossObject.GetComponentsInChildren<BossAudioController>(true))
+            {
+                audio.enabled = false;
+                if (!bossAudio) bossAudio = audio;
+            }
+            bossObject.SetActive(true);
+            bossRig = boss.rig ? boss.rig : bossObject.GetComponent<Boss2Rig>();
 
             bossHud = hud;
             if (bossHud)
@@ -229,7 +245,9 @@ namespace Soul
                 WardEmitter emitter = boss.GetComponent<WardEmitter>();
                 if (blade && emitter) blade.opponent = emitter;
             }
-            boss.gameObject.SetActive(true);
+            if (bossAudio) bossAudio.enabled = true;
+            boss.enabled = true;
+            bossRig = null;
             if (bossHud)
             {
                 bossHud.boss = boss;
