@@ -2,6 +2,8 @@
 // #NVJOB Dynamic Sky. MIT license - license_nvjob.txt
 // #NVJOB Dynamic Sky v2.5.1 - https://nvjob.github.io/unity/nvjob-dynamic-sky-lite
 // #NVJOB Nicholas Veselov - https://nvjob.github.io
+// URP port: surface shader (Built-in Render Pipeline only) rewritten as an unlit URP forward pass.
+// The original surface shader had no pass compatible with URP, so materials rendered magenta in this project.
 
 
 Shader "#NVJOB/Dynamic Sky" {
@@ -51,133 +53,124 @@ Properties{
 SubShader {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-Tags{ "Queue" = "Geometry+501" "IgnoreProjector" = "True" "RenderType" = "Transparent" }
+Tags{ "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry+501" "IgnoreProjector" = "True" "RenderType" = "Transparent" }
 Blend SrcAlpha OneMinusSrcAlpha
+ZWrite Off
+Cull Back
 LOD 400
 
-CGPROGRAM
-#pragma surface surf Nolight alpha:fade vertex:vert exclude_path:prepass nofog nolightmap nometa nolppv noshadowmask noshadow noforwardadd novertexlights halfasview
-#pragma shader_feature_local DSKY_CLOUD_1 DSKY_CLOUD_2 DSKY_HORIZON
+Pass {
+Name "Dynamic Sky"
+Tags{ "LightMode" = "UniversalForward" }
+
+HLSLPROGRAM
+#pragma vertex vert
+#pragma fragment frag
+#pragma multi_compile_local DSKY_CLOUD_1 DSKY_CLOUD_2 DSKY_HORIZON
+
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
 //----------------------------------------------
 
-half4 LightingNolight(SurfaceOutput s, half3 nullA, half nullB) {
-half4 c;
-c.rgb = s.Albedo;
-c.a = s.Alpha;
-return c;
-}
+TEXTURE2D(_Texture1); SAMPLER(sampler_Texture1);
+TEXTURE2D(_Texture2); SAMPLER(sampler_Texture2);
+TEXTURE2D(_Texture3); SAMPLER(sampler_Texture3);
 
-//----------------------------------------------
-
-#if defined(DSKY_CLOUD_1) || defined(DSKY_CLOUD_2)
-sampler2D _Texture1, _Texture2, _Texture3;
-float4 _Color;
+CBUFFER_START(UnityPerMaterial)
 float _TextureUv1, _VectorX1, _VectorY1, _IntensityT1;
 float _TextureUv2, _VectorX2, _VectorY2, _IntensityT2;
 float _TextureUv3, _VectorX3, _VectorY3, _IntensityT3;
+float4 _Color;
 float _IntensityInput, _IntensityOutput, _Fluffiness;
-float _SkyShaderUvX, _SkyShaderUvZ;
-#endif
-
-#if defined(DSKY_HORIZON)
 float _Level0, _Level1;
-fixed4 _Level0Color, _Level1Color;
-#endif
+float4 _Level0Color, _Level1Color;
+CBUFFER_END
+
+// Set globally every frame by DynamicSky.cs via Shader.SetGlobalFloat.
+float _SkyShaderUvX, _SkyShaderUvZ;
 
 //----------------------------------------------
 
-struct Input {
-#if defined(DSKY_CLOUD_1) || defined(DSKY_CLOUD_2)
-float2 posTex;
-#endif
-#if defined(DSKY_HORIZON)
-float3 worldPos;
-#endif
-};
-
-//----------------------------------------------
-
-struct appdata {
-float4 vertex : POSITION;
-float3 normal : NORMAL;
+struct Attributes {
+float4 positionOS : POSITION;
 float2 texcoord : TEXCOORD0;
-float4 texcoord1 : TEXCOORD1;
-float4 color : COLOR;
+};
+
+struct Varyings {
+float4 positionCS : SV_POSITION;
+float2 posTex : TEXCOORD0;
+float3 worldPos : TEXCOORD1;
 };
 
 //----------------------------------------------
 
-void vert(inout appdata v, out Input o) {
-UNITY_INITIALIZE_OUTPUT(Input, o);
-#if defined(DSKY_CLOUD_1) || defined(DSKY_CLOUD_2)
-o.posTex = float4(v.texcoord * 1.0 - 1.0, 0.0, 1.0);
-#endif
+Varyings vert(Attributes v) {
+Varyings o;
+o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+o.worldPos = TransformObjectToWorld(v.positionOS.xyz);
+o.posTex = v.texcoord * 1.0 - 1.0;
+return o;
 }
 
 //----------------------------------------------
 
-void surf(Input IN, inout SurfaceOutput o) {
-
-float4 tex;
+float4 frag(Varyings IN) : SV_Target {
 
 #if defined(DSKY_CLOUD_1)
-tex = _Color;
+float4 tex = _Color;
 float2 uv = IN.posTex;
 uv.xy += float2(_SkyShaderUvX * _VectorX1, _SkyShaderUvZ * _VectorY1);
-tex *= tex2D(_Texture1, uv * _TextureUv1) * _IntensityT1;
+tex *= SAMPLE_TEXTURE2D(_Texture1, sampler_Texture1, uv * _TextureUv1) * _IntensityT1;
 float2 uvd = IN.posTex;
 uvd.xy += float2(_SkyShaderUvX * _VectorX2, _SkyShaderUvZ * _VectorY2);
-tex *= tex2D(_Texture2, uvd * _TextureUv2).r * _IntensityT2;
+tex *= SAMPLE_TEXTURE2D(_Texture2, sampler_Texture2, uvd * _TextureUv2).r * _IntensityT2;
 float2 uvdd = IN.posTex;
 uvdd.xy += float2(_SkyShaderUvX * _VectorX3, _SkyShaderUvZ * _VectorY3);
-tex *= tex2D(_Texture3, uvdd * _TextureUv3).r * _IntensityT3;
+tex *= SAMPLE_TEXTURE2D(_Texture3, sampler_Texture3, uvdd * _TextureUv3).r * _IntensityT3;
 tex *= _IntensityInput;
 float4 albedoEnd = normalize((tex - 0.5) * _Fluffiness + 0.5);
 albedoEnd *= _IntensityOutput;
-float alphaEnd = tex.a;
+return float4(albedoEnd.rgb, tex.a);
 #endif
 
 #if defined(DSKY_CLOUD_2)
-tex = _Color;
+float4 tex = _Color;
 float2 uv = IN.posTex;
 uv.xy += float2(_SkyShaderUvX * _VectorX1, _SkyShaderUvZ * _VectorY1);
-tex *= tex2D(_Texture1, uv * _TextureUv1).r * _IntensityT1;
+tex *= SAMPLE_TEXTURE2D(_Texture1, sampler_Texture1, uv * _TextureUv1).r * _IntensityT1;
 float2 uvd = IN.posTex;
 uvd.xy += float2(_SkyShaderUvX * _VectorX2, _SkyShaderUvZ * _VectorY2);
-tex *= tex2D(_Texture2, uvd * _TextureUv2).g * _IntensityT2;
+tex *= SAMPLE_TEXTURE2D(_Texture2, sampler_Texture2, uvd * _TextureUv2).g * _IntensityT2;
 float2 uvdd = IN.posTex;
 uvdd.xy += float2(_SkyShaderUvX * _VectorX3, _SkyShaderUvZ * _VectorY3);
-tex *= tex2D(_Texture3, uvdd * _TextureUv3).b * _IntensityT3;
+tex *= SAMPLE_TEXTURE2D(_Texture3, sampler_Texture3, uvdd * _TextureUv3).b * _IntensityT3;
 tex *= _IntensityInput;
 float4 albedoEnd = normalize((tex - 0.5) * _Fluffiness + 0.5);
 albedoEnd *= _IntensityOutput;
-float alphaEnd = tex.a;
+return float4(albedoEnd.rgb, tex.a);
 #endif
 
 #if defined(DSKY_HORIZON)
-float4 pixelWorldSpacePosition = IN.worldPos.y;
-float pixelWpY = pixelWorldSpacePosition.y;
-if (pixelWpY >= _Level1) tex = lerp(_Level0Color, _Level1Color, (pixelWpY - _Level0) / (_Level1 - _Level0));
-if (pixelWpY < _Level0) tex = _Level0Color;
-float3 albedoEnd = tex.rgb;
-float alphaEnd = tex.a;
+// Gradient from Bottom Horizon Level to Top Horizon Level (world Y), as documented by the asset.
+float t = saturate((IN.worldPos.y - _Level0) / max(_Level1 - _Level0, 1e-4));
+float4 tex = lerp(_Level0Color, _Level1Color, t);
+return float4(tex.rgb, tex.a);
 #endif
 
-o.Albedo = albedoEnd;
-o.Alpha = alphaEnd;
+#if !defined(DSKY_CLOUD_1) && !defined(DSKY_CLOUD_2) && !defined(DSKY_HORIZON)
+return _Color;
+#endif
 
 }
 
 //----------------------------------------------
 
-ENDCG
+ENDHLSL
+}
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////
 }
 
-
-FallBack "Diffuse"
 CustomEditor "NVDSkyMaterials"
 
 
