@@ -26611,7 +26611,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &372681837
 Transform:
   m_ObjectHideFlags: 0
@@ -70711,8 +70711,10 @@ MonoBehaviour:
   prompt: {fileID: 325399666}
   promptMessage: '[E]  Enter the Hollow Duelist''s Hall'
   arenaSceneName: Boss2 Arena
+  arenaRootName: Boss2 Arena
   bossRootName: Boss2
   entryMarker: {fileID: 1874893162}
+  preloadArenaOnStart: 1
   wireBladeOpponent: 1
 --- !u!1 &838814987
 GameObject:
@@ -82413,7 +82415,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startSizeY:
       serializedVersion: 2
-      minMaxState: 0
+      minMaxState: 3
       scalar: 1
       minScalar: 1
       maxCurve:
@@ -82466,7 +82468,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startSizeZ:
       serializedVersion: 2
-      minMaxState: 0
+      minMaxState: 3
       scalar: 1
       minScalar: 1
       maxCurve:
@@ -82519,7 +82521,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startRotationX:
       serializedVersion: 2
-      minMaxState: 0
+      minMaxState: 3
       scalar: 0
       minScalar: 0
       maxCurve:
@@ -82572,7 +82574,7 @@ ParticleSystem:
         m_RotationOrder: 4
     startRotationY:
       serializedVersion: 2
-      minMaxState: 0
+      minMaxState: 3
       scalar: 0
       minScalar: 0
       maxCurve:
@@ -130423,7 +130425,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1571549540
 Transform:
   m_ObjectHideFlags: 0
@@ -158200,7 +158202,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1927767078
 Transform:
   m_ObjectHideFlags: 0

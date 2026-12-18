@@ -8,8 +8,8 @@ namespace Soul
 {
     /// <summary>
     /// Boss2 entry gate: shows an interact prompt in front of the Resonance Veil,
-    /// collapses the veil on interact, loads the additive boss arena behind the
-    /// gatehouse and wakes the boss once the player has stepped into the room.
+    /// preloads the additive arena behind the gatehouse, collapses the veil on
+    /// interact and wakes the boss once the player has stepped into the room.
     /// </summary>
     public sealed class Boss2GateEncounter : MonoBehaviour
     {
@@ -28,8 +28,11 @@ namespace Soul
 
         [Header("Boss2 Arena")]
         public string arenaSceneName = "Boss2 Arena";
+        public string arenaRootName = "Boss2 Arena";
         public string bossRootName = "Boss2";
         public Transform entryMarker;
+        [Tooltip("Loads the additive arena during Main Map start (hidden) so opening the gate has no scene-load hitch.")]
+        public bool preloadArenaOnStart = true;
 
         [Header("Combat Wiring")]
         [Tooltip("Routes the player's CoreBlade hits into the Boss2 WardEmitter, matching Boss Lab setup.")]
@@ -40,9 +43,15 @@ namespace Soul
         Boss2 boss;
         BossHud bossHud;
         Collider membraneCollider;
+        Coroutine preloadRoutine;
+        bool arenaLoadStarted;
+        bool arenaReady;
 
         void Awake()
         {
+            if (string.IsNullOrEmpty(arenaRootName)) arenaRootName = "Boss2 Arena";
+            if (string.IsNullOrEmpty(arenaSceneName)) arenaSceneName = "Boss2 Arena";
+            if (string.IsNullOrEmpty(bossRootName)) bossRootName = "Boss2";
             if (resonanceMembrane)
             {
                 membraneCollider = resonanceMembrane.GetComponent<Collider>();
@@ -56,6 +65,12 @@ namespace Soul
                 prompt.gameObject.SetActive(false);
             }
             state = GateState.Closed;
+        }
+
+        void Start()
+        {
+            if (preloadArenaOnStart && !arenaLoadStarted)
+                preloadRoutine = StartCoroutine(LoadArenaRoutine(false));
         }
 
         bool PlayerInRange()
@@ -91,20 +106,62 @@ namespace Soul
             if (prompt) prompt.gameObject.SetActive(false);
             if (membraneCollider) membraneCollider.enabled = false;
             if (veilLight) veilLight.enabled = false;
+            StartCoroutine(CollapseMembrane());
             StartCoroutine(OpenGateRoutine());
         }
 
         IEnumerator OpenGateRoutine()
         {
-            StartCoroutine(CollapseMembrane());
-            var op = SceneManager.LoadSceneAsync(arenaSceneName, LoadSceneMode.Additive);
-            if (op == null)
+            if (preloadRoutine != null) yield return preloadRoutine;
+            if (!arenaReady)
             {
-                Debug.LogError($"{name}: could not load additive scene '{arenaSceneName}'. Add it to Build Settings.", this);
-                yield break;
+                yield return LoadArenaRoutine(true);
             }
-            yield return op;
+            else
+            {
+                RevealArena();
+            }
             state = ResolveArena() ? GateState.WaitingForEntry : GateState.Closed;
+        }
+
+        IEnumerator LoadArenaRoutine(bool reveal)
+        {
+            arenaLoadStarted = true;
+            Scene arena = SceneManager.GetSceneByName(arenaSceneName);
+            if (!arena.IsValid() || !arena.isLoaded)
+            {
+                var op = SceneManager.LoadSceneAsync(arenaSceneName, LoadSceneMode.Additive);
+                if (op == null)
+                {
+                    Debug.LogError($"{name}: could not load additive scene '{arenaSceneName}'. Add it to Build Settings.", this);
+                    arenaLoadStarted = false;
+                    preloadRoutine = null;
+                    yield break;
+                }
+                yield return op;
+            }
+            arenaReady = true;
+            if (reveal) RevealArena();
+            else HideArena();
+            preloadRoutine = null;
+        }
+
+        void HideArena()
+        {
+            Scene arena = SceneManager.GetSceneByName(arenaSceneName);
+            if (!arena.IsValid() || !arena.isLoaded) return;
+            foreach (GameObject root in arena.GetRootGameObjects())
+                if (root.name == arenaRootName && root.activeSelf)
+                    root.SetActive(false);
+        }
+
+        void RevealArena()
+        {
+            Scene arena = SceneManager.GetSceneByName(arenaSceneName);
+            if (!arena.IsValid() || !arena.isLoaded) return;
+            foreach (GameObject root in arena.GetRootGameObjects())
+                if (root.name == arenaRootName && !root.activeSelf)
+                    root.SetActive(true);
         }
 
         IEnumerator CollapseMembrane()
