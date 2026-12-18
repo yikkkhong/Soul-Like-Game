@@ -50380,6 +50380,8 @@ MonoBehaviour:
   meleeBandMax: 5.32
   midBandMax: 9.1
   bandHysteresis: 0.25
+  bladeHitSubsteps: 8
+  bladeHitSampleStep: 0.01
   idleTurnRate: 8
   attackTurnRate: 3
   finisherTurnRate: 1.5
@@ -50399,9 +50401,9 @@ MonoBehaviour:
     damage: 12
     hitstop: 0.07
     bladeRadiusScale: 1
-    lunge: 0
+    lunge: 0.3
     lungeAtPlayer: 0
-    lungeStopDistance: 1.8
+    lungeStopDistance: 3.5
     lungeSpeed: 32
     lungeMaxDistance: 0
     lungeLead: 0
@@ -50432,9 +50434,9 @@ MonoBehaviour:
     damage: 14
     hitstop: 0.09
     bladeRadiusScale: 1
-    lunge: 0
+    lunge: 0.35
     lungeAtPlayer: 0
-    lungeStopDistance: 1.8
+    lungeStopDistance: 3.5
     lungeSpeed: 32
     lungeMaxDistance: 0
     lungeLead: 0
@@ -50467,7 +50469,7 @@ MonoBehaviour:
     bladeRadiusScale: 1.05
     lunge: 0.45
     lungeAtPlayer: 0
-    lungeStopDistance: 1.8
+    lungeStopDistance: 3.5
     lungeSpeed: 32
     lungeMaxDistance: 0
     lungeLead: 0
@@ -50632,7 +50634,7 @@ MonoBehaviour:
     bladeRadiusScale: 1
     lunge: 3.4
     lungeAtPlayer: 0
-    lungeStopDistance: 1.8
+    lungeStopDistance: 3.4
     lungeSpeed: 32
     lungeMaxDistance: 0
     lungeLead: 0

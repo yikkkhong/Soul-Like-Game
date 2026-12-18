@@ -710,9 +710,20 @@ public partial class Boss2Rig : MonoBehaviour
         return p;
     }
 
+    // Pose sampling for swept hit checks: same pose evaluation as PlayMove
+    // without aging the hurt recoil once per sub-sample.
+    bool samplingMove;
+
+    public void SampleMove(Boss2MoveId id, Boss2MovePhase phase, float t)
+    {
+        samplingMove = true;
+        PlayMove(id, phase, t);
+        samplingMove = false;
+    }
+
     void Apply(Pose a, Pose b, float t)
     {
-        DecayHurt();
+        if (!samplingMove) DecayHurt();
         Pose n = Blend(a, b, t);
 
         // Keep the feet flat: the ankle counter-rotates against the thigh + shin.

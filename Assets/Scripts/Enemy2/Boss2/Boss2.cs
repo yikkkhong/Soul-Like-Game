@@ -137,6 +137,7 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
     float volleyStopAt = float.PositiveInfinity;
     int nextSwordSlot;
     float activeDuration = 0.14f;
+    float activePrevH;
     readonly RaycastHit[] groundHits = new RaycastHit[8];
     readonly RaycastHit[] stepHits = new RaycastHit[8];
     readonly RaycastHit[] lungeHits = new RaycastHit[16];
@@ -186,6 +187,24 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
 
         if (!music) music = GetComponent<BossAudioController>();
         if (music) music.StartEncounter();
+    }
+
+    // Moves the root along the current attack's dash for a given Active
+    // progress. Reused by the swept hit check to sample the exact blade pose.
+    void PlaceAtActiveProgress(float h)
+    {
+        Boss2MoveNode node = currentNode;
+        if (node == null || (node.lunge <= 0f && !node.lungeAtPlayer)) return;
+        transform.position = Vector3.Lerp(attackFrom, attackTo, Mathf.SmoothStep(0f, 1f, h));
+        // Long aimed rushes can cross uneven ground; keep the body planted on
+        // the floor under it throughout the dash.
+        if (hasGround && SampleGround(out float floorY))
+        {
+            lastFloorY = floorY;
+            Vector3 grounded = transform.position;
+            grounded.y = floorY + groundOffset;
+            transform.position = grounded;
+        }
     }
 
     void Update()
@@ -264,32 +283,44 @@ public partial class Boss2 : MonoBehaviour, IBossHudTarget
                         break;
                     }
                 }
-                if (node.lunge > 0f || node.lungeAtPlayer)
-                {
-                    transform.position = Vector3.Lerp(attackFrom, attackTo, Mathf.SmoothStep(0f, 1f, h));
-                    // Long aimed rushes can cross uneven ground; keep the body
-                    // planted on the floor under it throughout the dash.
-                    if (hasGround && SampleGround(out float floorY))
-                    {
-                        lastFloorY = floorY;
-                        Vector3 grounded = transform.position;
-                        grounded.y = floorY + groundOffset;
-                        transform.position = grounded;
-                    }
-                }
+                PlaceAtActiveProgress(h);
 
-                if (!outcomeFinal && node.bladeHit && h >= node.hitWindowStart && h <= node.hitWindowEnd)
+                // Swept strike check: the release easing crosses most of the
+                // arc in a couple of frames, so checking only the rendered pose
+                // lets the blade pass through the player between frames. Sample
+                // the pose/root across this frame's progress and stop on the
+                // first contact, then restore the real pose for rendering.
+                if (!outcomeFinal && node.bladeHit)
                 {
-                    Boss2MoveOutcome result = TryBladeHit(node);
-                    if (result != Boss2MoveOutcome.Pending)
+                    float from = Mathf.Max(activePrevH, node.hitWindowStart);
+                    float to = Mathf.Min(h, node.hitWindowEnd);
+                    if (to >= from)
                     {
-                        outcome = result;
-                        outcomeFinal = true;
-                        if (outcome == Boss2MoveOutcome.Reflected && parryAbortsChain &&
-                            TryEnterFinisher(node, now))
-                            return;
+                        float span = Mathf.Max(0f, to - from);
+                        int steps = Mathf.CeilToInt(span / Mathf.Max(0.001f, bladeHitSampleStep));
+                        steps = Mathf.Clamp(steps, Mathf.Max(1, bladeHitSubsteps), 128);
+                        Boss2MoveOutcome result = Boss2MoveOutcome.Pending;
+                        for (int i = 0; i <= steps; i++)
+                        {
+                            float sampleH = Mathf.Lerp(from, to, i / (float)steps);
+                            if (rig) rig.SampleMove(node.id, phase, sampleH);
+                            PlaceAtActiveProgress(sampleH);
+                            result = TryBladeHit(node);
+                            if (result != Boss2MoveOutcome.Pending) break;
+                        }
+                        if (rig) rig.SampleMove(node.id, phase, h);
+                        PlaceAtActiveProgress(h);
+                        if (result != Boss2MoveOutcome.Pending)
+                        {
+                            outcome = result;
+                            outcomeFinal = true;
+                            if (outcome == Boss2MoveOutcome.Reflected && parryAbortsChain &&
+                                TryEnterFinisher(node, now))
+                                return;
+                        }
                     }
                 }
+                activePrevH = h;
 
                 if (t >= activeDuration)
                 {

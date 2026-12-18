@@ -52,11 +52,11 @@ public class Boss2MoveNode
     [Min(0f)] public float hitstop = 0.07f;
     [Tooltip("Multiplier on Boss2.bladeHitRadius while this node is swinging.")]
     [Min(0.01f)] public float bladeRadiusScale = 1f;
-    [Tooltip("Fixed dash distance (metres). Ignored when lungeAtPlayer is on.")]
+    [Tooltip("Fixed dash distance (metres). Clamped by lungeStopDistance; ignored when lungeAtPlayer is on.")]
     [Min(0f)] public float lunge = 0f;
     [Tooltip("Locks onto the player's position at Active entry and closes to lungeStopDistance, with no fixed distance cap.")]
     public bool lungeAtPlayer = false;
-    [Tooltip("Flat distance from the player at which an aimed lunge stops (metres).")]
+    [Tooltip("Flat distance from the player at which an aimed lunge stops, or the closest a fixed lunge may approach (metres).")]
     [Min(0f)] public float lungeStopDistance = 1.8f;
     [Tooltip("Aimed-lunge travel speed (m/s) used to stretch Active time over distance. 0 keeps node.active fixed.")]
     [Min(0f)] public float lungeSpeed = 32f;
@@ -103,6 +103,10 @@ public partial class Boss2
     [Min(0.5f)] public float midBandMax = 9.1f;
     [Tooltip("Extra distance a band keeps before handing the player outward.")]
     [Min(0f)] public float bandHysteresis = 0.25f;
+    [Tooltip("Minimum sub-samples of the blade arc checked between rendered frames.")]
+    [Range(1, 32)] public int bladeHitSubsteps = 8;
+    [Tooltip("Largest Active-progress gap between swept blade samples. Smaller values catch narrower contact windows on long frames.")]
+    [Range(0.001f, 0.1f)] public float bladeHitSampleStep = 0.01f;
 
     [Header("Move Tree / Chain")]
     [Tooltip("Turn rate while stationary in Idle (exponential).")]
@@ -202,7 +206,8 @@ public partial class Boss2
             {
                 id = Boss2MoveId.LightCut_Opener, slot = Boss2MoveSlot.Opener, band = Boss2Band.Melee,
                 windup = 0.55f, active = 0.14f, impact = 0f, recover = 0.38f, chainAt = 0.5f,
-                damage = 12f, hitstop = 0.07f, bladeRadiusScale = 1f, lunge = 0f,
+                damage = 12f, hitstop = 0.07f, bladeRadiusScale = 1f, lunge = 0.30f,
+                lungeStopDistance = 3.5f,
                 hitWindowStart = 0.25f, hitWindowEnd = 0.98f,
                 onHit = new[] { Boss2MoveId.LightCut_FollowUp },
                 onWhiff = new[] { Boss2MoveId.LightCut_FollowUp },
@@ -214,7 +219,8 @@ public partial class Boss2
             {
                 id = Boss2MoveId.LightCut_FollowUp, slot = Boss2MoveSlot.FollowUp, band = Boss2Band.Melee,
                 windup = 0.30f, active = 0.14f, impact = 0f, recover = 0.55f, chainAt = 0.5f,
-                damage = 14f, hitstop = 0.09f, bladeRadiusScale = 1f, lunge = 0f,
+                damage = 14f, hitstop = 0.09f, bladeRadiusScale = 1f, lunge = 0.35f,
+                lungeStopDistance = 3.5f,
                 hitWindowStart = 0.25f, hitWindowEnd = 0.98f,
                 onHit = new[] { Boss2MoveId.LightCut_Cross },
                 onWhiff = new[] { Boss2MoveId.LightCut_Cross },
@@ -227,6 +233,7 @@ public partial class Boss2
                 id = Boss2MoveId.LightCut_Cross, slot = Boss2MoveSlot.FollowUp, band = Boss2Band.Melee,
                 windup = 0.24f, active = 0.14f, impact = 0f, recover = 0.45f, chainAt = 0.5f,
                 damage = 16f, hitstop = 0.10f, bladeRadiusScale = 1.05f, lunge = 0.45f,
+                lungeStopDistance = 3.5f,
                 hitWindowStart = 0.20f, hitWindowEnd = 0.95f,
                 onHit = new Boss2MoveId[0],
                 onWhiff = new Boss2MoveId[0],
@@ -287,6 +294,7 @@ public partial class Boss2
                 id = Boss2MoveId.MidThrust_Opener, slot = Boss2MoveSlot.Opener, band = Boss2Band.Mid,
                 windup = 0.65f, active = 0.16f, impact = 0f, recover = 0.55f, chainAt = 0.5f,
                 damage = 19f, hitstop = 0.08f, bladeRadiusScale = 1f, lunge = 3.4f,
+                lungeStopDistance = 3.4f,
                 hitWindowStart = 0.20f, hitWindowEnd = 0.85f,
                 onHit = new Boss2MoveId[0],
                 onWhiff = new Boss2MoveId[0],
@@ -636,6 +644,7 @@ public partial class Boss2
             if (blade && blade.impact && blade.impact.synth)
                 blade.impact.synth.Play(CombatSound.Boss2Swing);
             activeDuration = Mathf.Max(0.0001f, node != null ? node.active : 0.14f);
+            activePrevH = 0f;
             attackFrom = transform.position;
             attackTo = attackFrom;
             if (node != null && (node.lunge > 0f || node.lungeAtPlayer))
@@ -704,6 +713,17 @@ public partial class Boss2
                 {
                     fwd = FlatForward();
                     dash = node.lunge;
+                    // Fixed step: close in a little but never push past the
+                    // node's stand-off distance, so a short step-in cannot
+                    // overshoot a stationary player at point-blank range.
+                    if (dash > 0.001f && player)
+                    {
+                        Vector3 toPlayer = player.position - transform.position;
+                        toPlayer.y = 0f;
+                        float ahead = Vector3.Dot(toPlayer, fwd);
+                        float stop = Mathf.Max(0f, node.lungeStopDistance);
+                        dash = Mathf.Clamp(ahead - stop, 0f, dash);
+                    }
                     if (dash > 0.001f && Blocked(fwd, dash, out _))
                         dash = 0f;
                 }
