@@ -80,6 +80,7 @@
     <Compile Include="Assets\#NVJOB Dynamic Sky\Example Scenes\Environment\Standard Assets\Effects\ImageEffects\Scripts\Bloom.cs" />
     <Compile Include="Assets\Scripts\Combat\ResonanceCube.cs" />
     <Compile Include="Assets\#NVJOB Dynamic Sky\Example Scenes\Environment\Standard Assets\Effects\ImageEffects\Scripts\BloomAndFlares.cs" />
+    <Compile Include="Assets\Scripts\Player\PlayerFlaskInput.cs" />
     <Compile Include="Assets\Scripts\Enemy\WardenHitReaction.cs" />
     <Compile Include="Assets\Scripts\Core\ProceduralAudioManager.cs" />
     <Compile Include="Assets\Scripts\Player\CoreBlade.cs" />
