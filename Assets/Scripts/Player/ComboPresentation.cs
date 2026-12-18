@@ -32,7 +32,7 @@ namespace Soul
             guardProfile=edge.widthCurve;
             guardWidth=edge.widthMultiplier;
             bladeMaterial=edge.sharedMaterial;
-            white=opponent.boss && opponent.boss.hitReaction ? opponent.boss.hitReaction.whiteHot : bladeMaterial;
+            white=opponent && opponent.boss && opponent.boss.hitReaction ? opponent.boss.hitReaction.whiteHot : bladeMaterial;
             var go=new GameObject("Secondary melee arc");
             go.transform.SetParent(transform,false);
             accent=go.AddComponent<LineRenderer>();

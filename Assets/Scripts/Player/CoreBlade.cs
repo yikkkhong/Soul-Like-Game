@@ -91,7 +91,7 @@ namespace Soul
                 perfect = false;
                 parryUntil = now + Tuning.parryWindow;
             }
-            if (opponent.boss && opponent.boss.Execution && opponent.boss.Execution.TryInput())
+            if (opponent && opponent.boss && opponent.boss.Execution && opponent.boss.Execution.TryInput())
             {
                 ResetCombo();
                 return;
@@ -139,7 +139,7 @@ namespace Soul
             if (courtyardGears != null)
                 foreach (var gear in courtyardGears)
                     if (gear && gear.Targetable && ContactTarget(gear.hull, gear, previous, progress)) return;
-            if (opponent.hurtbox.enabled) ContactTarget(opponent.hurtbox, null, previous, progress);
+            if (opponent && opponent.hurtbox && opponent.hurtbox.enabled) ContactTarget(opponent.hurtbox, null, previous, progress);
         }
 
         bool ContactTarget(Collider target, GearConstruct gear, float previous, float progress)
@@ -160,19 +160,19 @@ namespace Soul
             if (Physics.Linecast(origin,point,out var hit) && hit.collider!=target) return false;
             bool slam=swing==5;
             if (gear) gear.Strike((slam ? 20f : 10f) * Tuning.meleeDamageMultiplier, Tuning.slashPoise*(slam ? Tuning.slamPostureScale : 1f));
-            else if (!opponent.Hit(Tuning.slashPoise*(slam ? Tuning.slamPostureScale : 1f),
+            else if (!opponent || !opponent.Hit(Tuning.slashPoise*(slam ? Tuning.slamPostureScale : 1f),
                 slam ? WardStrike.HeavySlash : WardStrike.Slash,point,delta.normalized)) return false;
             contacted=true;
             LandedHits++;
             HitCountChanged?.Invoke(LandedHits);
-            if (!gear && LandedHits%3==0 && opponent.drops) opponent.drops.Scatter();
+            if (!gear && opponent && LandedHits%3==0 && opponent.drops) opponent.drops.Scatter();
             impact.BladeContact(point,slam);
             return true;
         }
 
         public GuardResult Receive(Vector3 point) => Receive(point,Tuning.shotDamage);
 
-        public GuardResult Receive(Vector3 point,float damage) => Receive(point, damage, opponent.transform.position, true);
+        public GuardResult Receive(Vector3 point,float damage) => Receive(point, damage, opponent ? opponent.transform.position : transform.position, true);
 
         public GuardResult Receive(Vector3 point,float damage, Vector3 source, bool scatter)
         {
@@ -182,7 +182,7 @@ namespace Soul
                 parryUntil = -1f;
                 nextGuard = TimeManager.GameTime;
                 impact.Reward(CombatReward.Parry,point);
-                if(scatter && opponent.drops) opponent.drops.Scatter();
+                if(scatter && opponent && opponent.drops) opponent.drops.Scatter();
                 return GuardResult.Reflected;
             }
             if (shield.Absorb()) return GuardResult.Blocked;
