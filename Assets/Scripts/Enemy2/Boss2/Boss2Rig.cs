@@ -484,8 +484,9 @@ public partial class Boss2Rig : MonoBehaviour
     };
 
     // Default combat stance: deep forward crouch, torso turned well off-axis,
-    // sword hand hauled back low, off-hand bent up as a forward guard. Pushed
-    // hard so the stance reads as a silhouette from a distant low-poly camera.
+    // sword hand hauled back low, off-hand hanging heavy and straight at the
+    // flank. Pushed hard so the stance reads as a silhouette from a distant
+    // low-poly camera.
     Pose StancePose()
     {
         Pose p = RestPose();
@@ -502,11 +503,13 @@ public partial class Boss2Rig : MonoBehaviour
         p.shoulderL = new Vector3(3f, 0f, -8f);
         p.armR = new Vector3(-34f, 0f, 16f);
         p.elbowR = new Vector3(78f, 0f, 0f);
-        p.armL = new Vector3(26f, 0f, -30f);
-        p.elbowL = new Vector3(92f, 0f, 0f);
-        // Idle guard: keep the wrist square to the forearm so the plated gauntlet
-        // meets the bracer in one straight line. Any extra wrist bend here reads
-        // as a broken hand on the big off-hand silhouette.
+        // Off-hand hangs plated and nearly straight down from the shoulder:
+        // only a small elbow break so the upper arm, bracer and big gauntlet
+        // read as one continuous limb at the boss's left flank. Folding the
+        // forearm up across the chest kinks the oversized gauntlet at the elbow
+        // and reads as a broken arm from the player camera.
+        p.armL = new Vector3(-21f, 30f, -21f);
+        p.elbowL = new Vector3(0f, 0f, 0f);
         p.handL = new Vector3(0f, 0f, 0f);
         // The extended greatsword now reaches the floor at this angle; hold it
         // low but clear so the tip does not pierce the ground.
