@@ -28,12 +28,21 @@ MonoBehaviour:
   boss2Windup: 0.86
   boss2Slam: 1
   boss2SwordThrow: 0.58
+  boss2Rush: 0.8
+  boss2Hit: 0.72
+  boss2Block: 0.78
   boss2PitchJitter: 0.05
   boss2SwingSeconds: 0.46
   boss2WindupSeconds: 1.15
   boss2SlamSeconds: 0.98
   boss2SwordThrowSeconds: 0.26
+  boss2RushSeconds: 0.8
+  boss2HitSeconds: 0.42
+  boss2BlockSeconds: 0.55
   boss2SwingHz: 64
   boss2WindupHz: 44
   boss2SlamHz: 38
   boss2SwordThrowHz: 1080
+  boss2RushHz: 54
+  boss2HitHz: 92
+  boss2BlockHz: 210

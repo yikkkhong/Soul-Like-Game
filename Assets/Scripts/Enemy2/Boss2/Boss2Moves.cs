@@ -728,9 +728,13 @@ public partial class Boss2
         }
 
         if (next == Boss2MovePhase.Windup && node != null &&
-            node.shockwaveOnImpact &&
             blade && blade.impact && blade.impact.synth)
-            blade.impact.synth.Play(CombatSound.Boss2Windup);
+        {
+            // Long coil into the ground slam gets the heavy charge; the rush
+            // gets an armored stomp telegraph so the lunge is audible before it fires.
+            if (node.shockwaveOnImpact) blade.impact.synth.Play(CombatSound.Boss2Windup);
+            else if (node.lungeAtPlayer) blade.impact.synth.Play(CombatSound.Boss2Rush);
+        }
 
         if (next == Boss2MovePhase.Impact) PlayImpact();
     }
@@ -849,9 +853,13 @@ public partial class Boss2
         {
             if (blade.impact && blade.impact.clock)
                 blade.impact.clock.ContactPause(node.hitstop);
+            if (blade.impact && blade.impact.synth)
+                blade.impact.synth.Play(CombatSound.Boss2Hit);
             GroundBurst(center, 5);
             return Boss2MoveOutcome.Hit;
         }
+        if (result == GuardResult.Blocked && blade.impact && blade.impact.synth)
+            blade.impact.synth.Play(CombatSound.Boss2Block);
         return result == GuardResult.Reflected ? Boss2MoveOutcome.Reflected : Boss2MoveOutcome.Blocked;
     }
 

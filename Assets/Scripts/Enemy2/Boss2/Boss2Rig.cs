@@ -504,7 +504,10 @@ public partial class Boss2Rig : MonoBehaviour
         p.elbowR = new Vector3(78f, 0f, 0f);
         p.armL = new Vector3(26f, 0f, -30f);
         p.elbowL = new Vector3(92f, 0f, 0f);
-        p.handL = new Vector3(-12f, 0f, 0f);
+        // Idle guard: keep the wrist square to the forearm so the plated gauntlet
+        // meets the bracer in one straight line. Any extra wrist bend here reads
+        // as a broken hand on the big off-hand silhouette.
+        p.handL = new Vector3(0f, 0f, 0f);
         // The extended greatsword now reaches the floor at this angle; hold it
         // low but clear so the tip does not pierce the ground.
         p.blade = new Vector3(0.34f, -0.34f, 0.61f).normalized;

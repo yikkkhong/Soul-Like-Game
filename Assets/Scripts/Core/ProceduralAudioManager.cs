@@ -1,7 +1,7 @@
 using UnityEngine;
 namespace Soul
 {
-    public enum CombatSound { Clang, Debris, Pull, Dash, Warning, Boom, Swing, MeleeHit, Ignition, PowerUp, ShieldCrack, OrbCue, SawScreech, Turbine, PowerDown, Pierce, ExecutionCharge, Boss2Swing, Boss2Windup, Boss2Slam, Boss2SwordThrow }
+    public enum CombatSound { Clang, Debris, Pull, Dash, Warning, Boom, Swing, MeleeHit, Ignition, PowerUp, ShieldCrack, OrbCue, SawScreech, Turbine, PowerDown, Pierce, ExecutionCharge, Boss2Swing, Boss2Windup, Boss2Slam, Boss2SwordThrow, Boss2Rush, Boss2Hit, Boss2Block }
 
     [RequireComponent(typeof(AudioSource))]
     public sealed class ProceduralAudioManager : MonoBehaviour
@@ -13,11 +13,16 @@ namespace Soul
         public AudioClip boss2WindupClip;
         public AudioClip boss2SlamClip;
         public AudioClip boss2SwordThrowClip;
+        public AudioClip boss2RushClip;
+        public AudioClip boss2HitClip;
+        public AudioClip boss2BlockClip;
 
         readonly AudioClip[] clips = new AudioClip[(int)CombatSound.SawScreech+1];
         AudioSource speaker;
         AudioClip turbine, powerDown, pierce, executionCharge;
-        AudioClip boss2Swing, boss2Windup, boss2Slam, boss2SwordThrow;
+        AudioClip boss2Swing, boss2Windup, boss2Slam, boss2SwordThrow, boss2Rush, boss2Hit, boss2Block;
+        static readonly float[] SlamClatterAt = { .075f, .145f, .23f, .335f, .47f };
+        static readonly float[] SlamClatterHz = { 610f, 880f, 505f, 1030f, 415f };
         AudioSource turbineSpeaker, boss2Speaker;
         const float TurbineSeconds = .8f;
         const int Rate = 44100;
@@ -44,6 +49,9 @@ namespace Soul
             boss2Windup = Render(CombatSound.Boss2Windup, mix.boss2WindupSeconds);
             boss2Slam = Render(CombatSound.Boss2Slam, mix.boss2SlamSeconds);
             boss2SwordThrow = Render(CombatSound.Boss2SwordThrow, mix.boss2SwordThrowSeconds);
+            boss2Rush = Render(CombatSound.Boss2Rush, mix.boss2RushSeconds);
+            boss2Hit = Render(CombatSound.Boss2Hit, mix.boss2HitSeconds);
+            boss2Block = Render(CombatSound.Boss2Block, mix.boss2BlockSeconds);
             float[] lengths = { .55f, .39f, .34f, .21f, .78f, 1.08f, .18f, .23f, .47f, 3f, .42f, .10f, .43f };
             for (int i = 0; i < clips.Length; i++)
                 clips[i] = Render((CombatSound)i, lengths[i]);
@@ -121,41 +129,114 @@ namespace Soul
                         v = (.42f*Tone(110*t+460*t*t)+.24f*Tone(169*t+690*t*t)+lowNoise)*Mathf.Sin(Mathf.PI*u); break;
                     case CombatSound.Boss2Swing:
                     {
-                        // Heavy greatsword: low sweeping wind with a falling air edge.
+                        // Heavy greatsword: low air mass with a falling steel edge,
+                        // plate buzz and a short weight thump as the arm throws it.
                         float f = mix.boss2SwingHz;
-                        float env = Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(u, .68f)), 1.35f);
-                        float body = f * t + f * .62f * t * t;
-                        float swingEdge = 7.5f * f * t - 4.2f * f * t * t;
-                        v = (1.035f * (midNoise * .55f + lowNoise * .75f + rumble * .55f)
-                            + .234f * Tone(body) + .063f * Tone(swingEdge)) * env;
+                        float env = Mathf.Pow(Mathf.Sin(Mathf.PI * Mathf.Pow(u, .58f)), 1.2f);
+                        float body = f * t + f * .58f * t * t;
+                        float swingEdge = 8.6f * f * t - 5.2f * f * t * t;
+                        float buzz = Mathf.Sin(2f * Mathf.PI * (31f * t + 8f * t * t));
+                        float air = (lowNoise * .80f + rumble * .65f) * 1.05f + midNoise * .42f + (noise - midNoise) * .10f;
+                        float rattle = (midNoise - lowNoise) * (.55f + .45f * buzz)
+                            * Mathf.SmoothStep(.05f, .35f, u) * Mathf.Clamp01((1f - u) * 4f);
+                        float thump = .34f * Tone(f * .55f * t) * Mathf.Exp(-24f * t);
+                        v = (air * 1.05f + .17f * Tone(body) + .07f * Tone(swingEdge) + .55f * rattle) * env + thump;
                         break;
                     }
                     case CombatSound.Boss2Windup:
                     {
-                        // Rising resonant charge with a slow throb and a low onset hit.
+                        // Heavy charge: rising armor-shaking hum with an accelerating
+                        // throb, a creaking plate scrape, a locking clank on the coil
+                        // and an inhale that swells into the release.
                         float f = mix.boss2WindupHz;
-                        float chargeRise = f * t + f * 1.15f * t * t;
-                        float env = Mathf.SmoothStep(.05f, 1f, Mathf.Pow(u, .7f))
-                            * Mathf.Clamp01((1f - u) * 18f);
-                        float throb = .62f + .38f * Mathf.Cos(2f * Mathf.PI * (7f * t + 2.5f * t * t));
-                        v = (.50f * Tone(chargeRise) + .25f * Tone(chargeRise * 1.5f) + .14f * Tone(chargeRise * 2.01f)) * throb * env
-                            + .84f * rumble * Mathf.Lerp(.35f, 1f, u) * env
-                            + .08f * midNoise * Mathf.SmoothStep(.55f, 1f, u) * env
-                            + .23f * Tone(f * 2f * t) * Mathf.Exp(-16f * t);
+                        float chargeRise = f * t + f * 1.05f * t * t;
+                        float wob = Mathf.PerlinNoise(t * 7.5f, 4.3f) * 2f - 1f;
+                        float creak = (midNoise - lowNoise) * (.5f + .5f * wob);
+                        float throb = .55f + .45f * Mathf.Cos(2f * Mathf.PI * (4.6f * t + 2.8f * t * t));
+                        float env = Mathf.SmoothStep(.02f, 1f, Mathf.Pow(u, .78f)) * Mathf.Clamp01((1f - u) * 22f);
+                        float swell = Mathf.SmoothStep(.55f, 1f, u);
+                        float inhale = (noise - midNoise) * swell * swell;
+                        float latch = .20f * Tone(f * 2.2f * t) * Mathf.Exp(-24f * t)
+                            + .10f * Tone(f * 5.1f * t) * Mathf.Exp(-34f * t);
+                        float hum = .42f * Tone(chargeRise) + .22f * Tone(chargeRise * 1.5f)
+                            + .13f * Tone(chargeRise * 2.02f) + .10f * Tone(chargeRise * .5f);
+                        v = hum * throb * env
+                            + .62f * rumble * Mathf.Lerp(.25f, 1f, u) * env
+                            + .34f * creak * Mathf.Lerp(.3f, 1f, u) * env
+                            + .38f * inhale * env
+                            + latch;
+                        break;
+                    }
+                    case CombatSound.Boss2Rush:
+                    {
+                        // Armored rush charge: accelerating stomp cadence, low growl,
+                        // rattling plates and a rising wind right before the lunge.
+                        float f = mix.boss2RushHz;
+                        float gallop = .5f + .5f * Mathf.Sin(2f * Mathf.PI * (5.4f * t + 1.6f * t * t));
+                        float env = Mathf.SmoothStep(.02f, 1f, Mathf.Pow(u, .55f)) * Mathf.Clamp01((1f - u) * 12f);
+                        float low = (lowNoise * .95f + rumble * .85f) * 1.1f;
+                        float rattle = (midNoise - lowNoise) * (.45f + .55f * Mathf.Sin(2f * Mathf.PI * (33f * t + 6f * t * t)));
+                        float growl = (.50f * Tone(f * t + f * .7f * t * t)
+                            + .28f * Tone(f * 2.01f * t + f * .8f * t * t)
+                            + .16f * Tone(f * 3.02f * t)) * .38f;
+                        float wind = (noise - midNoise) * Mathf.SmoothStep(.5f, 1f, u) * .30f;
+                        v = (low * (.55f + .45f * gallop) + rattle * .40f + wind) * env
+                            + growl * (.6f + .4f * gallop) * env;
                         break;
                     }
                     case CombatSound.Boss2Slam:
                     {
-                        // Inharmonic metal crack over a sub-bass drop and crumbling debris tail.
+                        // Greatsword bites the floor: sub drop, inharmonic metal crack,
+                        // debris burst and a clatter of armor plates settling after.
                         float f = mix.boss2SlamHz;
-                        float sub = f * t + (.1f * f) * (1f - Mathf.Exp(-30f * t));
-                        float ring = 5.2f * f * t + (f * .55f) * (1f - Mathf.Exp(-16f * t));
-                        v = .444f * Tone(sub) * Mathf.Exp(-4.2f * t)
-                            + .18f * Tone(ring) * Mathf.Exp(-7.5f * t)
-                            + .09f * Tone(ring * 2.37f) * Mathf.Exp(-13f * t)
-                            + .072f * Tone(ring * 3.91f) * Mathf.Exp(-18f * t)
-                            + .33f * (noise - lowNoise) * Mathf.Exp(-58f * t)
-                            + (.33f * midNoise + .51f * lowNoise + .54f * rumble) * Mathf.Exp(-5.5f * t);
+                        float sub = f * t + (.09f * f) * (1f - Mathf.Exp(-30f * t));
+                        float crack = 3.0f * f * t + (f * .9f) * (1f - Mathf.Exp(-26f * t));
+                        float ring = 6.4f * f * t;
+                        float clatter = 0f;
+                        for (int k = 0; k < SlamClatterAt.Length; k++)
+                        {
+                            float dt = t - SlamClatterAt[k];
+                            if (dt > 0f)
+                                clatter += Mathf.Sin(2f * Mathf.PI * SlamClatterHz[k] * dt)
+                                    * Mathf.Exp(-30f * dt) * .11f;
+                        }
+                        v = .50f * Tone(sub) * Mathf.Exp(-4.4f * t)
+                            + .22f * Tone(crack) * Mathf.Exp(-8.5f * t)
+                            + .12f * Tone(crack * 2.76f) * Mathf.Exp(-14f * t)
+                            + .075f * Tone(crack * 5.40f) * Mathf.Exp(-20f * t)
+                            + .045f * Tone(crack * 8.93f) * Mathf.Exp(-28f * t)
+                            + .30f * (noise - midNoise) * Mathf.Exp(-62f * t)
+                            + .26f * midNoise * Mathf.Exp(-9f * t)
+                            + (.50f * lowNoise + .62f * rumble) * Mathf.Exp(-3.4f * t)
+                            + clatter;
+                        break;
+                    }
+                    case CombatSound.Boss2Hit:
+                    {
+                        // The greatsword lands on the player: armored body thud with
+                        // inharmonic steel ringing out of the edge.
+                        float f = mix.boss2HitHz;
+                        v = .46f * Tone(f * .55f * t) * Mathf.Exp(-16f * t)
+                            + .30f * Tone(f * t) * Mathf.Exp(-10f * t)
+                            + .14f * Tone(f * 2.76f * t) * Mathf.Exp(-16f * t)
+                            + .09f * Tone(f * 5.40f * t) * Mathf.Exp(-24f * t)
+                            + .085f * Tone(f * 8.93f * t) * Mathf.Exp(-34f * t)
+                            + .42f * (noise - midNoise) * Mathf.Exp(-85f * t)
+                            + .40f * midNoise * Mathf.Exp(-13f * t)
+                            + .55f * lowNoise * Mathf.Exp(-11f * t);
+                        break;
+                    }
+                    case CombatSound.Boss2Block:
+                    {
+                        // The greatsword is caught on guard: heavy clang with a low knock.
+                        float f = mix.boss2BlockHz;
+                        v = .34f * Tone(f * t) * Mathf.Exp(-7f * t)
+                            + .24f * Tone(f * 2.32f * t) * Mathf.Exp(-9f * t)
+                            + .17f * Tone(f * 4.25f * t) * Mathf.Exp(-13f * t)
+                            + .10f * Tone(f * 6.63f * t) * Mathf.Exp(-18f * t)
+                            + .32f * (noise - midNoise) * Mathf.Exp(-75f * t)
+                            + .45f * lowNoise * Mathf.Exp(-14f * t)
+                            + .55f * Tone(f * .34f * t) * Mathf.Exp(-18f * t);
                         break;
                     }
                     case CombatSound.Boss2SwordThrow:
@@ -163,10 +244,11 @@ namespace Soul
                         // Short ethereal shing with an airy release for each flying sword.
                         float f = mix.boss2SwordThrowHz;
                         float env = Mathf.Sin(Mathf.PI * Mathf.Pow(u, .5f));
-                        float shing = f * t - (f * .42f) * t * t;
-                        v = (.62f * midNoise + .38f * (noise - lowNoise)) * env * .75f
-                            + .27f * Tone(shing) * Mathf.Exp(-12f * t)
-                            + .10f * Tone(shing * 2.04f) * Mathf.Exp(-20f * t);
+                        float shing = f * t - (f * .40f) * t * t;
+                        v = (.52f * midNoise + .42f * (noise - lowNoise)) * env * .72f
+                            + .28f * Tone(shing) * Mathf.Exp(-12f * t)
+                            + .11f * Tone(shing * 2.04f) * Mathf.Exp(-19f * t)
+                            + .06f * Tone(shing * 3.17f) * Mathf.Exp(-26f * t);
                         break;
                     }
                     default:
@@ -174,7 +256,20 @@ namespace Soul
                             + 1.3f*lowNoise*Mathf.Exp(-11*t); break;
                 }
                 float fade = Mathf.Clamp01(t/.003f)*Mathf.Clamp01((length-t)/.025f);
-                samples[i] = Mathf.Clamp(v,-1,1)*fade;
+                float shaped = v * fade;
+                samples[i] = sound >= CombatSound.Boss2Swing ? shaped : Mathf.Clamp(shaped,-1,1);
+            }
+            if (sound >= CombatSound.Boss2Swing)
+            {
+                // Layered Boss2 clips are peak-normalised so layers never clip
+                // and the Inspector gains stay the single loudness control.
+                float peak = 0f;
+                for (int i = 0; i < samples.Length; i++) peak = Mathf.Max(peak, Mathf.Abs(samples[i]));
+                if (peak > .95f)
+                {
+                    float k = .95f / peak;
+                    for (int i = 0; i < samples.Length; i++) samples[i] *= k;
+                }
             }
             var clip = AudioClip.Create(sound.ToString(),samples.Length,1,Rate,false);
             clip.SetData(samples,0);
@@ -193,6 +288,12 @@ namespace Soul
                     PlayBoss2(boss2SlamClip ? boss2SlamClip : boss2Slam, mix.boss2Slam); return;
                 case CombatSound.Boss2SwordThrow:
                     PlayBoss2(boss2SwordThrowClip ? boss2SwordThrowClip : boss2SwordThrow, mix.boss2SwordThrow); return;
+                case CombatSound.Boss2Rush:
+                    PlayBoss2(boss2RushClip ? boss2RushClip : boss2Rush, mix.boss2Rush); return;
+                case CombatSound.Boss2Hit:
+                    PlayBoss2(boss2HitClip ? boss2HitClip : boss2Hit, mix.boss2Hit); return;
+                case CombatSound.Boss2Block:
+                    PlayBoss2(boss2BlockClip ? boss2BlockClip : boss2Block, mix.boss2Block); return;
             }
             if (sound == CombatSound.ExecutionCharge) { speaker.PlayOneShot(executionCharge, mix.master); return; }
             if (sound == CombatSound.Pierce) { speaker.PlayOneShot(pierce,mix.master*mix.meleeHit); return; }
@@ -293,6 +394,9 @@ namespace Soul
             if (boss2Windup) Destroy(boss2Windup);
             if (boss2Slam) Destroy(boss2Slam);
             if (boss2SwordThrow) Destroy(boss2SwordThrow);
+            if (boss2Rush) Destroy(boss2Rush);
+            if (boss2Hit) Destroy(boss2Hit);
+            if (boss2Block) Destroy(boss2Block);
             if (turbine) Destroy(turbine);
             foreach (var clip in clips) if (clip) Destroy(clip);
         }
