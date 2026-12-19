@@ -70710,9 +70710,10 @@ MonoBehaviour:
   veilCollapseSeconds: 0.35
   prompt: {fileID: 325399666}
   promptMessage: '[E]  Enter the Hollow Duelist''s Hall'
-  arenaSceneName: Boss2 Arena
+  arenaSceneName: Boss Lab
   arenaRootName: Boss2 Arena
   bossRootName: Boss2
+  testRigRootName: --- LAB TEST RIG ---
   entryMarker: {fileID: 1874893162}
   preloadArenaOnStart: 1
   wireBladeOpponent: 1

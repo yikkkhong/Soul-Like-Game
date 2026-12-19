@@ -9,13 +9,13 @@ EditorBuildSettings:
     path: Assets/Scenes/Main Map.unity
     guid: 49c5394c2a8b81245b21cb7924de27db
   - enabled: 1
-    path: Assets/Scenes/Boss2 Arena.unity
-    guid: a0394252b0174674ba2af65d8e758084
-  - enabled: 1
     path: Assets/Scenes/Boss/Threshold Warden.unity
     guid: 93b5dd2c8c955d24dbace611a0a4d515
   - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/Scenes/Boss/Boss Lab.unity
+    guid: 8e21c31f44a3c744b927a9e432110404
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

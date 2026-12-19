@@ -27,9 +27,11 @@ namespace Soul
         public string promptMessage = "[E]  Enter the Hollow Duelist's Hall";
 
         [Header("Boss2 Arena")]
-        public string arenaSceneName = "Boss2 Arena";
+        public string arenaSceneName = "Boss Lab";
         public string arenaRootName = "Boss2 Arena";
         public string bossRootName = "Boss2";
+        [Tooltip("Lab-only objects under this child are switched off when the arena is loaded additively, so Boss Lab can still be tested on its own.")]
+        public string testRigRootName = "--- LAB TEST RIG ---";
         [Tooltip("Player crossing this marker wakes the dormant boss and starts the duel.")]
         public Transform entryMarker;
         [Tooltip("Loads the additive arena during Main Map start (hidden) so opening the gate has no scene-load hitch.")]
@@ -53,7 +55,7 @@ namespace Soul
         void Awake()
         {
             if (string.IsNullOrEmpty(arenaRootName)) arenaRootName = "Boss2 Arena";
-            if (string.IsNullOrEmpty(arenaSceneName)) arenaSceneName = "Boss2 Arena";
+            if (string.IsNullOrEmpty(arenaSceneName)) arenaSceneName = "Boss Lab";
             if (string.IsNullOrEmpty(bossRootName)) bossRootName = "Boss2";
             if (resonanceMembrane)
             {
@@ -149,9 +151,24 @@ namespace Soul
                 yield return op;
             }
             arenaReady = true;
+            DisableTestRig();
             if (reveal) RevealArena();
             else HideArena();
             preloadRoutine = null;
+        }
+
+        // Boss Lab doubles as the additive arena; its practice player, camera,
+        // clock, debris and HUD must stay off while it is hosted inside Main Map.
+        void DisableTestRig()
+        {
+            if (string.IsNullOrEmpty(testRigRootName)) return;
+            Scene arena = SceneManager.GetSceneByName(arenaSceneName);
+            if (!arena.IsValid() || !arena.isLoaded) return;
+            foreach (GameObject root in arena.GetRootGameObjects())
+            {
+                Transform rig = FindDeep(root.transform, testRigRootName);
+                if (rig && rig.gameObject.activeSelf) rig.gameObject.SetActive(false);
+            }
         }
 
         void HideArena()
@@ -215,6 +232,9 @@ namespace Soul
             boss = bossObject.GetComponent<Boss2>();
             if (!boss) return false;
             boss.player = player;
+            // Boss Lab wires the shockwave to its practice blade; point it at the real player.
+            Boss2Shockwave shockwave = bossObject.GetComponentInChildren<Boss2Shockwave>(true);
+            if (shockwave) shockwave.player = player ? player.GetComponent<CoreBlade>() : null;
             boss.enabled = false;
             bossAudio = null;
             foreach (BossAudioController audio in bossObject.GetComponentsInChildren<BossAudioController>(true))
