@@ -37,6 +37,34 @@ namespace Soul
             fallSpeed = dashLeft = nextDodge = 0f;
         }
 
+        /// <summary>
+        /// Drives the CharacterController while <see cref="ScriptedMotion"/> is on
+        /// (gate walk-ins, cinematic swaps). Gravity is still applied so the player
+        /// stays glued to the floor.
+        /// </summary>
+        public void ScriptedMove(Vector3 worldVelocity, float dt)
+        {
+            if (!body) body = GetComponent<CharacterController>();
+            if (dt <= 0f || !body.enabled) return;
+            if (body.isGrounded && fallSpeed < 0f) fallSpeed = -2f;
+            fallSpeed += Physics.gravity.y * dt;
+            body.Move(worldVelocity * dt + Vector3.up * (fallSpeed * dt));
+        }
+
+        public void ScriptedFace(Vector3 worldDirection, float degreesPerSecond, float dt)
+        {
+            worldDirection.y = 0f;
+            if (dt <= 0f || worldDirection.sqrMagnitude <= 0.000001f) return;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation,
+                Quaternion.LookRotation(worldDirection), degreesPerSecond * dt);
+        }
+
+        public void ClearScriptedMomentum()
+        {
+            velocity = Vector3.zero;
+            fallSpeed = 0f;
+        }
+
         void Update()
         {
             if (TimeManager.GameplaySuspended) return;

@@ -10,6 +10,15 @@ namespace Soul
         public float sensitivity = 0.12f;
         public CombatFraming framing;
         public bool Locked { get; private set; }
+
+        [Header("Cinematic")]
+        [Tooltip("While set, the camera aims at this focus and ignores mouse look (boss gate walk-in).")]
+        public Transform cinematicFocus;
+        [Min(0.01f)] public float cinematicDamping = 0.4f;
+
+        public void SetCinematicFocus(Transform focus) => cinematicFocus = focus;
+        public void ClearCinematicFocus() => cinematicFocus = null;
+
         float yaw, pitch = 12f, yawVelocity, pitchVelocity, reach, reachVelocity;
         Vector3 pivot, pivotVelocity;
         bool ready;
@@ -63,7 +72,15 @@ namespace Soul
             if (Vector3.Dot(anchor - pivot,pivotVelocity) < 0f) pivotVelocity = Vector3.zero;
             pivot = Vector3.SmoothDamp(pivot,anchor,ref pivotVelocity,settings.followDamping,Mathf.Infinity,dt);
             pivot = anchor + Vector3.ClampMagnitude(pivot-anchor,settings.maxLag);
-            if (Locked && practiceTarget)
+            if (cinematicFocus)
+            {
+                Vector3 offset = cinematicFocus.position - pivot;
+                float targetYaw = Mathf.Atan2(offset.x,offset.z)*Mathf.Rad2Deg;
+                float targetPitch = Mathf.Clamp(-Mathf.Atan2(offset.y,new Vector2(offset.x,offset.z).magnitude)*Mathf.Rad2Deg,-3f,15f);
+                yaw = Mathf.SmoothDampAngle(yaw,targetYaw,ref yawVelocity,cinematicDamping,Mathf.Infinity,dt);
+                pitch = Mathf.SmoothDampAngle(pitch,targetPitch,ref pitchVelocity,cinematicDamping,Mathf.Infinity,dt);
+            }
+            else if (Locked && practiceTarget)
             {
                 Vector3 offset = practiceTarget.position - pivot;
                 float targetYaw = Mathf.Atan2(offset.x,offset.z)*Mathf.Rad2Deg;

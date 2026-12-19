@@ -41497,6 +41497,37 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 483712355}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &485120508
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 485120509}
+  m_Layer: 0
+  m_Name: Boss2 Walk-In Stop
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &485120509
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 485120508}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 6.9, y: 0, z: 28.2}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 837941583}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &485448519
 GameObject:
   m_ObjectHideFlags: 0
@@ -70687,6 +70718,7 @@ Transform:
   - {fileID: 1736679962}
   - {fileID: 835952112}
   - {fileID: 1874893162}
+  - {fileID: 485120509}
   m_Father: {fileID: 1820152169}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &837941584
@@ -70716,6 +70748,13 @@ MonoBehaviour:
   testRigRootName: --- LAB TEST RIG ---
   entryMarker: {fileID: 1874893162}
   preloadArenaOnStart: 1
+  walkInStop: {fileID: 485120509}
+  walkInFallbackDistance: 4.5
+  walkInSeconds: 2.5
+  walkInTurnDegrees: 540
+  lockCameraOnBoss: 1
+  veilReformSeconds: 0.6
+  victoryGateDelay: 1.2
   wireBladeOpponent: 1
 --- !u!1 &838814987
 GameObject:
@@ -118309,6 +118348,8 @@ MonoBehaviour:
   distance: 5.5
   sensitivity: 0.12
   framing: {fileID: 1388987793}
+  cinematicFocus: {fileID: 0}
+  cinematicDamping: 0.4
 --- !u!114 &1388987789
 MonoBehaviour:
   m_ObjectHideFlags: 0
