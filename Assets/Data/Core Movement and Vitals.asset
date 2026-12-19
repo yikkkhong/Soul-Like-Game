@@ -21,8 +21,8 @@ MonoBehaviour:
   divePitch: 42
   rollLift: 0.24
   dashTrailSeconds: 0.14
-  health: 1000
-  stamina: 100
+  health: 70
+  stamina: 80
   dodgeCost: 26
   regenDelay: 0.65
   regenPerSecond: 32.2
